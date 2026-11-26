@@ -3333,3 +3333,11 @@ Requested after Phase 8, outside the spec. The user has about 20 staff and contr
 - Board tabs are larger with a fill colour hashed from the board id (`boardColor`; spaces have no colour column). Column names are larger with a status tint.
 - Task panel: Client first and larger. Start date, Repeats, proof, Milestone, Collaborators, move/archive sit under "More options" (`task-more`).
 - Text: `--text-xs` and `--text-sm` raised in the theme, `text-[10px]/[11px]` raised a pixel. Spacing is unchanged, so fixed-height virtual rows keep their size.
+
+## 2026-11-26 Faster first load
+
+- **Pages load when opened**: each route file is now just its route (path, search schema, parent) and its page lives in `<route>.page.tsx`, loaded through `lazyRouteComponent`. `__root` and the workspace shell stay eager. The task panel, Brain chat and Generate panel are `lazy()` too, so the editor (TipTap/ProseMirror) loads on first use only.
+- First download: 1.6 MB JS (452 KB gzip) → 567 KB (168 KB brotli). The editor is its own 394 KB chunk.
+- **Server**: `@fastify/compress` (global; gzip/brotli for the SPA and the tRPC JSON). Files under `/assets/` (content-hashed) get `Cache-Control: public, max-age=31536000, immutable`; everything else from `apps/web/dist` (index.html, sw.js, manifest) gets `no-cache`, so a deploy reaches people on their next load.
+- Verified with a Fastify inject harness using the same plugin options (Redis isn't installed on the dev PC, so the full API wasn't started). `pnpm check` and unit tests pass; Playwright not run.
+- Noticed, not changed: the repo sits in OneDrive, which slows installs, builds and the dev server. Moving it out (e.g. `C:\dev\canvas-app`) is the user's call.

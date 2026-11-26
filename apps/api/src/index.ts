@@ -1,6 +1,7 @@
 import "./load-env";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import compress from "@fastify/compress";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -75,6 +76,10 @@ await app.register(helmet, {
     VITE_SENTRY_DSN: process.env.VITE_SENTRY_DSN,
   }),
 });
+// gzip/brotli for every compressible response: the built SPA bundle and the
+// tRPC JSON (large lists) both shrink to roughly a quarter. Already-compressed
+// bodies (images, video, xlsx/docx exports) are skipped by content type.
+await app.register(compress, { global: true });
 await app.register(cors, { origin: env.WEB_URL, credentials: true });
 await app.register(cookie);
 await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES } });
@@ -107,7 +112,17 @@ registerDocRealtimeRoutes(app);
 // dev server instead — apps/web/dist won't exist there, so this is a no-op.
 if (process.env.NODE_ENV === "production" || env.SERVE_WEB_DIST) {
   const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
-  await app.register(staticFiles, { root: webDist });
+  await app.register(staticFiles, {
+    root: webDist,
+    // Vite content-hashes every file under /assets/, so a changed file always
+    // gets a new URL: browsers may keep these for a year without asking again.
+    // Everything else (index.html, sw.js, the manifest) must be rechecked on
+    // each load, or a deploy would not reach people until their cache expired.
+    setHeaders(reply, filePath) {
+      const immutable = path.relative(webDist, filePath).split(path.sep)[0] === "assets";
+      reply.header("Cache-Control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  });
   // @fastify/static's own not-found fallback (wildcard: true, the default)
   // only fires for unmatched GET requests that don't look like a static
   // asset path, which is exactly what a client-side route (e.g.

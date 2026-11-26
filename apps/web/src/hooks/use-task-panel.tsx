@@ -1,5 +1,9 @@
-import { TaskDetailPanel } from "@/components/task-detail-panel";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
+
+// Loaded on the first task opened: the panel carries the rich-text editor.
+const TaskDetailPanel = lazy(() =>
+  import("@/components/task-detail-panel").then((m) => ({ default: m.TaskDetailPanel })),
+);
 
 const TaskPanelContext = createContext<(taskId: string) => void>(() => {});
 
@@ -20,12 +24,14 @@ export function TaskPanelProvider({
     <TaskPanelContext.Provider value={setTaskId}>
       {children}
       {taskId && workspaceId && (
-        <TaskDetailPanel
-          key={taskId}
-          taskId={taskId}
-          workspaceId={workspaceId}
-          onClose={() => setTaskId(null)}
-        />
+        <Suspense fallback={null}>
+          <TaskDetailPanel
+            key={taskId}
+            taskId={taskId}
+            workspaceId={workspaceId}
+            onClose={() => setTaskId(null)}
+          />
+        </Suspense>
       )}
     </TaskPanelContext.Provider>
   );

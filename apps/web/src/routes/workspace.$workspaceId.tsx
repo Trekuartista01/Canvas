@@ -1,6 +1,4 @@
-import { BrainChatPanel } from "@/components/brain-chat-panel";
 import { CanvasLogo } from "@/components/canvas-logo";
-import { GenerationPanel } from "@/components/generation-panel";
 import { LoginSummaryPanel } from "@/components/login-summary-panel";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { RequireAuth } from "@/components/require-auth";
@@ -23,8 +21,17 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { ChevronLeft, LogOut, Menu, Sparkles, Wand2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { rootRoute } from "./__root";
+
+// Loaded when first opened: both pull in the rich-text editor, which is too
+// heavy to ship to every page view of the workspace.
+const BrainChatPanel = lazy(() =>
+  import("@/components/brain-chat-panel").then((m) => ({ default: m.BrainChatPanel })),
+);
+const GenerationPanel = lazy(() =>
+  import("@/components/generation-panel").then((m) => ({ default: m.GenerationPanel })),
+);
 
 export const workspaceShellRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -202,11 +209,13 @@ function WorkspaceShell() {
         {workspaceId && <LoginSummaryPanel workspaceId={workspaceId} />}
       </TaskPanelProvider>
       {brainOpen && workspaceId && (
-        <BrainChatPanel
-          workspaceId={workspaceId}
-          contextType="global"
-          onClose={() => setBrainOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <BrainChatPanel
+            workspaceId={workspaceId}
+            contextType="global"
+            onClose={() => setBrainOpen(false)}
+          />
+        </Suspense>
       )}
       {generateOpen && workspaceId && (
         <div className="fixed inset-0 z-[60] flex justify-end">
@@ -226,11 +235,13 @@ function WorkspaceShell() {
             tabIndex={-1}
             className="border-border bg-background relative h-full w-full max-w-md overflow-y-auto border-l p-4 shadow-xl outline-none"
           >
-            <GenerationPanel
-              workspaceId={workspaceId}
-              listId={listId}
-              onClose={() => setGenerateOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <GenerationPanel
+                workspaceId={workspaceId}
+                listId={listId}
+                onClose={() => setGenerateOpen(false)}
+              />
+            </Suspense>
           </div>
         </div>
       )}
