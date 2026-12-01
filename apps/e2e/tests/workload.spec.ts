@@ -22,6 +22,7 @@ test("M3.8: workload shows tasks due this week per assignee, excludes tasks outs
 
   for (const title of ["Design mockups", "Write copy"]) {
     await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+    await page.getByLabel("Task description").fill("Details");
     await page.getByPlaceholder("Task title").fill(title);
     await page.keyboard.press("Enter");
     await expect(todoColumn.getByRole("button", { name: title })).toBeVisible();
@@ -104,6 +105,7 @@ test("Workload: shows each person's total open-task count and suggests diversify
   // Nia gets 4 open tasks, Bob gets 1 — a lopsided, roughly-4x split.
   for (const title of ["Task A", "Task B", "Task C", "Task D"]) {
     await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+    await page.getByLabel("Task description").fill("Details");
     await page.getByPlaceholder("Task title").fill(title);
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: title }).click();
@@ -116,6 +118,7 @@ test("Workload: shows each person's total open-task count and suggests diversify
     await page.getByRole("button", { name: "Close task details" }).click();
   }
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Task E");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Task E" }).click();

@@ -36,6 +36,7 @@ test.skip("Generation UX: set brand palette, generate variants, promote one, att
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Launch art");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Launch art" }).click();
@@ -114,6 +115,7 @@ test.skip("Brand Kits: a space's assigned kit wins over the workspace default", 
     .getByTestId("status-column-Pending")
     .getByRole("button", { name: "+ Add task" })
     .click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Client B task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Client B task" }).click();
@@ -129,6 +131,7 @@ test.skip("Brand Kits: a space's assigned kit wins over the workspace default", 
     .getByTestId("status-column-Pending")
     .getByRole("button", { name: "+ Add task" })
     .click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Internal task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Internal task" }).click();

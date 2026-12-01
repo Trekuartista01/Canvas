@@ -68,6 +68,7 @@ test("Role templates: Staff can't create tasks or see Platform pages; Finance Ma
   await bobPage.getByRole("button", { name: "Board", exact: true }).click();
   const bobTodoColumn = bobPage.getByTestId("status-column-Pending");
   await bobTodoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await bobPage.getByLabel("Task description").fill("Details");
   await bobPage.getByPlaceholder("Task title").fill("Staff task");
   await bobPage.keyboard.press("Enter");
   await expect(bobTodoColumn.getByText("Staff task")).not.toBeVisible();

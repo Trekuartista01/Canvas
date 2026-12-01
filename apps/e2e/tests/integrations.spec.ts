@@ -34,6 +34,7 @@ test("M5.6 integrations: Slack notify automation posts a message on status chang
       .getByTestId("status-column-Pending")
       .getByRole("button", { name: "+ Add task" })
       .click();
+    await page.getByLabel("Task description").fill("Details");
     await page.getByPlaceholder("Task title").fill("Announce the launch");
     await page.keyboard.press("Enter");
 
@@ -85,6 +86,7 @@ test.skip("M5.6 integrations: attach a Google Drive file from a task", async ({ 
     .getByTestId("status-column-Pending")
     .getByRole("button", { name: "+ Add task" })
     .click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship dark mode");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Ship dark mode" }).click();

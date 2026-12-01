@@ -26,6 +26,7 @@ test("assigning a task notifies the assignee, and flagging it urgent notifies th
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship the launch email");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Ship the launch email" }).click();

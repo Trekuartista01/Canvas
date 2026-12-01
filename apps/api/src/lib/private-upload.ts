@@ -32,6 +32,8 @@ export const PRIVATE_PREFIXES = {
   companyDocument: "company-documents/",
   // P8.10: shown through signed links from the client router, Ops/CEO/Admin only.
   clientLogo: "client-logos/",
+  // A client folder's files: signed links from the client router only.
+  clientFile: "client-files/",
 } as const;
 export const LEGACY_CONTRACT_PREFIX = "contracts/";
 

@@ -11,6 +11,7 @@ test("Phase 6: data export downloads a workspace's tasks as CSV and as JSON", as
 
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship the launch email");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByText("Ship the launch email")).toBeVisible();

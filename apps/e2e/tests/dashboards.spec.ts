@@ -24,10 +24,12 @@ test.skip("M5.2 dashboards: task counts, burndown, and time-tracked widgets refl
   const todoColumn = page.getByTestId("status-column-Pending");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Design homepage");
   await page.keyboard.press("Enter");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship banner");
   await page.keyboard.press("Enter");
 
@@ -116,6 +118,7 @@ test("Dashboards: assignee and priority breakdown widgets reflect real workspace
   const todoColumn = page.getByTestId("status-column-Pending");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Assigned urgent task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Assigned urgent task" }).click();
@@ -128,6 +131,7 @@ test("Dashboards: assignee and priority breakdown widgets reflect real workspace
   await page.getByRole("button", { name: "Close task details" }).click();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Unassigned task");
   await page.keyboard.press("Enter");
 

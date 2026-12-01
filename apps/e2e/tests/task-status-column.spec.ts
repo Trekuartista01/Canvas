@@ -20,7 +20,12 @@ test("a task's status moves its card on the board; My Tasks opens it in place; D
   await todo.getByTestId("add-task").click();
   const form = page.getByTestId("add-task-form");
   await form.getByLabel("Task title").fill("Pitch Presentation");
-  await form.getByLabel("Assign to").selectOption({ label: "Olsi Owner" });
+  // A description is required before the task can be added.
+  await expect(form.getByRole("button", { name: "Add task" })).toBeDisabled();
+  await form.getByLabel("Task description").fill("Slides for the mall pitch");
+  await form.getByLabel("Assign to").fill("Olsi");
+  await page.getByRole("option", { name: "Olsi Owner" }).click();
+  await expect(form.getByRole("button", { name: "Remove Olsi Owner" })).toBeVisible();
   await form.getByRole("button", { name: "Add task" }).click();
 
   await page
@@ -35,6 +40,7 @@ test("a task's status moves its card on the board; My Tasks opens it in place; D
   await expect(inProgress.getByTestId("board-card-Pitch Presentation")).toBeVisible();
   await expect(todo.getByTestId("board-card-Pitch Presentation")).toHaveCount(0);
   await expect(panel.getByLabel("Task title")).toHaveValue("Pitch Presentation");
+  await expect(panel.getByText("Slides for the mall pitch")).toBeVisible();
   await expect(panel.getByLabel("Status").locator("option:checked")).toHaveText("In progress");
 
   await expect(panel.getByRole("button", { name: "Remove Olsi Owner" })).toBeVisible();

@@ -12,6 +12,7 @@ test("M3.2 table: inline edit + bulk set priority", async ({ page }) => {
   const todo = page.getByTestId("status-column-Pending");
   for (const title of ["Alpha row", "Beta row"]) {
     await todo.getByRole("button", { name: "+ Add task" }).click();
+    await page.getByLabel("Task description").fill("Details");
     await page.getByPlaceholder("Task title").fill(title);
     await page.keyboard.press("Enter");
     await expect(todo.getByRole("button", { name: title })).toBeVisible();

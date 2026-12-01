@@ -17,9 +17,11 @@ test("search finds a task by title across the workspace", async ({ page }) => {
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Renew office lease");
   await page.keyboard.press("Enter");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Order new laptops");
   await page.keyboard.press("Enter");
 
@@ -71,6 +73,7 @@ test("task changes made by one user appear live for another user with no reload"
   // Ada creates a task
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Live-updated task");
   await page.keyboard.press("Enter");
 

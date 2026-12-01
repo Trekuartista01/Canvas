@@ -15,27 +15,49 @@ interface ViewerFile {
  * its own 5-minute signed link, so every view is in the audit log. HEIC can't
  * be rendered by most browsers, so it offers the download instead.
  */
-export function ContractFileViewer({
-  files,
-  index,
-  onIndexChange,
-  onClose,
-}: {
+export function ContractFileViewer(props: ViewerProps) {
+  const { mutateAsync: fileUrl } = trpc.contract.fileUrl.useMutation();
+  return (
+    <FileViewer {...props} fetchUrl={fileUrl} label="Contract file" testId="contract-file-viewer" />
+  );
+}
+
+type ViewerProps = {
   files: ViewerFile[];
   index: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+};
+
+/**
+ * Full-screen preview of private files, each opened through its own signed
+ * link from `fetchUrl`. Files the browser can't render offer a download.
+ */
+export function FileViewer({
+  files,
+  index,
+  onIndexChange,
+  onClose,
+  fetchUrl: fileUrl,
+  opensInline = (mime) => isPreviewableImage(mime) || mime === "application/pdf",
+  label,
+  testId,
+}: ViewerProps & {
+  fetchUrl: (input: {
+    fileId: string;
+    disposition: "inline" | "download";
+  }) => Promise<{ url: string }>;
+  opensInline?: (mime: string) => boolean;
+  label: string;
+  testId: string;
 }) {
   const file = files[index];
   const { containerRef, onKeyDown: onModalKeyDown } = useModalA11y(onClose);
-  const { mutateAsync: fileUrl } = trpc.contract.fileUrl.useMutation();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fileId = file?.id;
-  const rendersInline = file
-    ? isPreviewableImage(file.mime) || file.mime === "application/pdf"
-    : false;
+  const rendersInline = file ? opensInline(file.mime) : false;
 
   useEffect(() => {
     setUrl(null);
@@ -82,9 +104,9 @@ export function ContractFileViewer({
       onKeyDown={onModalKeyDown}
       role="dialog"
       aria-modal="true"
-      aria-label={`Contract file: ${file.fileName}`}
+      aria-label={`${label}: ${file.fileName}`}
       tabIndex={-1}
-      data-testid="contract-file-viewer"
+      data-testid={testId}
       className="fixed inset-0 z-[70] flex flex-col bg-black/85 text-white outline-none"
     >
       <div className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -140,12 +162,14 @@ export function ContractFileViewer({
           <p role="alert">{error}</p>
         ) : !rendersInline ? (
           <p className="text-center text-sm">
-            This browser can't show HEIC photos. Download the file to see it.
+            This file can't be shown here. Download it to open it.
           </p>
         ) : !url ? (
           <p className="text-sm">Loading…</p>
         ) : file.mime === "application/pdf" ? (
           <iframe src={url} title={file.fileName} className="h-full w-full rounded bg-white" />
+        ) : file.mime.startsWith("video/") ? (
+          <video src={url} controls className="max-h-full max-w-full" />
         ) : (
           <img src={url} alt={file.fileName} className="max-h-full max-w-full object-contain" />
         )}

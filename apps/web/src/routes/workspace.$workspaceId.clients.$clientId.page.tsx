@@ -1,4 +1,5 @@
 import type { AppRouter } from "@canvas/api";
+import { ClientFolders } from "@/components/client-folders";
 import { RequireAccess } from "@/components/require-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,7 @@ function ClientFolderPage() {
 
   return (
     <div
-      className="mx-auto flex h-full max-w-5xl flex-col gap-4 p-4 sm:p-6"
+      className="mx-auto flex h-full max-w-5xl flex-col gap-6 overflow-y-auto p-4 sm:p-6"
       data-testid="client-folder-page"
     >
       <div className="flex flex-wrap items-center gap-3">
@@ -105,10 +106,18 @@ function ClientFolderPage() {
 
       {editing && <EditClient client={client} onDone={() => setEditing(false)} />}
 
+      <ClientFolders workspaceId={workspaceId} clientId={client.id} />
+
+      <h2 className="text-lg font-semibold">Cards</h2>
+
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">No cards are linked to this client yet.</p>
       ) : (
-        <div ref={parentRef} className="min-h-0 flex-1 overflow-auto" data-testid="client-tasks">
+        <div
+          ref={parentRef}
+          className="max-h-[70vh] min-h-40 shrink-0 overflow-auto"
+          data-testid="client-tasks"
+        >
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]!;

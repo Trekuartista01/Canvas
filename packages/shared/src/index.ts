@@ -30,6 +30,7 @@ export * from "./boards";
 export * from "./email-domain";
 export * from "./client-match";
 export * from "./schemas/clients";
+export * from "./client-files";
 export * from "./documents";
 export * from "./search-tokens";
 export * from "./payroll";

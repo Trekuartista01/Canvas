@@ -22,11 +22,13 @@ test.skip("Phase 6: semantic task search ranks by meaning, and visual search fin
   const todoColumn = page.getByTestId("status-column-Pending");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Draft onboarding paperwork for new hires");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByText("Draft onboarding paperwork for new hires")).toBeVisible();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Fix database migration rollback bug");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByText("Fix database migration rollback bug")).toBeVisible();
@@ -49,6 +51,7 @@ test.skip("Phase 6: semantic task search ranks by meaning, and visual search fin
   await openList(page, "Ops", "Sprint");
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Launch art A");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Launch art A" }).click();
@@ -61,6 +64,7 @@ test.skip("Phase 6: semantic task search ranks by meaning, and visual search fin
   await page.getByRole("button", { name: "Close task details" }).click();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Launch art B");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Launch art B" }).click();

@@ -313,7 +313,7 @@ function StatusColumn({
         <NewTaskInlineForm
           isPending={createTask.isPending}
           onCancel={() => setAddingTask(false)}
-          onSubmit={(title) => createTask.mutate({ listId, statusId: status.id, title })}
+          onSubmit={(task) => createTask.mutate({ listId, statusId: status.id, ...task })}
         />
       ) : (
         <button

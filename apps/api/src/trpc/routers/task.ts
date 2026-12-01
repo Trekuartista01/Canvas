@@ -457,6 +457,12 @@ export const taskRouter = router({
         listId: input.listId,
         parentTaskId,
         title: input.title,
+        ...(input.descriptionJson !== undefined
+          ? {
+              descriptionJson: input.descriptionJson,
+              descriptionText: extractPlainText(input.descriptionJson),
+            }
+          : {}),
         statusId: status.id,
         orderKey: nextOrderKey(lastKey),
         createdBy: ctx.user.id,

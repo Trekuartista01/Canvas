@@ -1,7 +1,17 @@
 import { db, schema } from "@canvas/db";
 import {
+  MAX_CLIENT_FILE_BYTES,
   MAX_LOGO_BYTES,
+  addClientFilesSchema,
+  clientFileIdSchema,
+  clientFileMime,
+  clientFileUrlSchema,
+  clientFolderIdSchema,
   clientIdSchema,
+  confirmDocumentSchema,
+  createClientFolderSchema,
+  presignClientFileSchema,
+  renameClientFolderSchema,
   createClientSchema,
   defaultClientColor,
   listClientsSchema,
@@ -10,13 +20,17 @@ import {
   updateClientSchema,
 } from "@canvas/shared";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { logActivity } from "../../lib/activity";
 import { assertCanPeople } from "../../lib/permissions";
 import {
   PRIVATE_PREFIXES,
   SIGNED_URL_TTL_SECONDS,
+  confirmPrivateUpload,
   presignPrivateUpload,
+  requirePrivateAttachment,
+  signedDownloadUrl,
 } from "../../lib/private-upload";
 import { publish } from "../../lib/realtime";
 import { deleteObject, getPresignedUrl, headObject } from "../../lib/storage";
@@ -67,6 +81,44 @@ async function withLogoUrl<T extends { logoKey: string | null }>(client: T) {
     hasLogo: Boolean(logoKey),
     logoUrl: logoKey ? await getPresignedUrl(logoKey, SIGNED_URL_TTL_SECONDS) : null,
   };
+}
+
+async function requireFolder(folderId: string) {
+  const folder = await db.query.clientFolders.findFirst({
+    where: and(eq(schema.clientFolders.id, folderId), isNull(schema.clientFolders.deletedAt)),
+  });
+  if (!folder) throw new TRPCError({ code: "NOT_FOUND" });
+  return { folder, client: await requireClient(folder.clientId) };
+}
+
+async function requireClientFile(fileId: string) {
+  const file = await db.query.clientFiles.findFirst({
+    where: and(eq(schema.clientFiles.id, fileId), isNull(schema.clientFiles.deletedAt)),
+  });
+  if (!file) throw new TRPCError({ code: "NOT_FOUND" });
+  return { file, ...(await requireFolder(file.folderId)) };
+}
+
+/** Two folders with one name in one client would be confusing. */
+async function assertFolderNameFree(clientId: string, name: string, exceptId?: string) {
+  const [taken] = await db
+    .select({ id: schema.clientFolders.id })
+    .from(schema.clientFolders)
+    .where(
+      and(
+        eq(schema.clientFolders.clientId, clientId),
+        isNull(schema.clientFolders.deletedAt),
+        sql`lower(${schema.clientFolders.name}) = lower(${name})`,
+        exceptId ? sql`${schema.clientFolders.id} <> ${exceptId}` : undefined,
+      ),
+    )
+    .limit(1);
+  if (taken) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "This client already has a folder with that name",
+    });
+  }
 }
 
 /**
@@ -256,4 +308,225 @@ export const clientRouter = router({
         mime: input.mime,
       });
     }),
+  // ---------------------------------------------------------------------------
+  // The client's own folders (Campaigns, Social media, Brand…) and their files.
+
+  folders: protectedProcedure.input(clientIdSchema).query(async ({ ctx, input }) => {
+    const client = await requireClient(input.clientId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    return db
+      .select({
+        id: schema.clientFolders.id,
+        name: schema.clientFolders.name,
+        fileCount: sql<number>`count(${schema.clientFiles.id})::int`,
+      })
+      .from(schema.clientFolders)
+      .leftJoin(
+        schema.clientFiles,
+        and(
+          eq(schema.clientFiles.folderId, schema.clientFolders.id),
+          isNull(schema.clientFiles.deletedAt),
+        ),
+      )
+      .where(
+        and(eq(schema.clientFolders.clientId, client.id), isNull(schema.clientFolders.deletedAt)),
+      )
+      .groupBy(schema.clientFolders.id)
+      .orderBy(asc(schema.clientFolders.orderKey));
+  }),
+
+  // One folder's files, oldest first, each image with a 5-minute thumbnail link.
+  folderFiles: protectedProcedure.input(clientFolderIdSchema).query(async ({ ctx, input }) => {
+    const { folder, client } = await requireFolder(input.folderId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    const rows = await db
+      .select({
+        id: schema.clientFiles.id,
+        fileName: schema.attachments.fileName,
+        mime: schema.attachments.mime,
+        sizeBytes: schema.attachments.sizeBytes,
+        thumbKey: schema.attachments.thumbKey,
+        blurhash: schema.attachments.blurhash,
+        createdAt: schema.clientFiles.createdAt,
+        uploadedByName: schema.users.name,
+      })
+      .from(schema.clientFiles)
+      .innerJoin(schema.attachments, eq(schema.attachments.id, schema.clientFiles.attachmentId))
+      .leftJoin(schema.users, eq(schema.users.id, schema.clientFiles.uploadedBy))
+      .where(and(eq(schema.clientFiles.folderId, folder.id), isNull(schema.clientFiles.deletedAt)))
+      .orderBy(asc(schema.clientFiles.orderKey));
+    const files = await Promise.all(
+      rows.map(async ({ thumbKey, ...rest }) => ({
+        ...rest,
+        thumbUrl: thumbKey ? await getPresignedUrl(thumbKey, SIGNED_URL_TTL_SECONDS) : null,
+      })),
+    );
+    return { folder: { id: folder.id, name: folder.name }, files };
+  }),
+
+  createFolder: protectedProcedure
+    .input(createClientFolderSchema)
+    .mutation(async ({ ctx, input }) => {
+      const client = await requireClient(input.clientId);
+      await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+      await assertFolderNameFree(client.id, input.name);
+      const last = await db.query.clientFolders.findFirst({
+        where: eq(schema.clientFolders.clientId, client.id),
+        orderBy: desc(schema.clientFolders.orderKey),
+      });
+      const [folder] = await db
+        .insert(schema.clientFolders)
+        .values({
+          clientId: client.id,
+          name: input.name,
+          orderKey: generateKeyBetween(last?.orderKey ?? null, null),
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: schema.clientFolders.id, name: schema.clientFolders.name });
+      if (!folder) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      await logActivity(
+        client.workspaceId,
+        ctx.user.id,
+        "client",
+        client.id,
+        "client.folder_created",
+        { folderId: folder.id, name: folder.name },
+      );
+      await announce(client.workspaceId, client.id, "updated");
+      return folder;
+    }),
+
+  renameFolder: protectedProcedure
+    .input(renameClientFolderSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { folder, client } = await requireFolder(input.folderId);
+      await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+      await assertFolderNameFree(client.id, input.name, folder.id);
+      await db
+        .update(schema.clientFolders)
+        .set({ name: input.name, updatedAt: new Date() })
+        .where(eq(schema.clientFolders.id, folder.id));
+      await logActivity(
+        client.workspaceId,
+        ctx.user.id,
+        "client",
+        client.id,
+        "client.folder_renamed",
+        { folderId: folder.id, from: folder.name, name: input.name },
+      );
+      await announce(client.workspaceId, client.id, "updated");
+      return { id: folder.id };
+    }),
+
+  deleteFolder: protectedProcedure.input(clientFolderIdSchema).mutation(async ({ ctx, input }) => {
+    const { folder, client } = await requireFolder(input.folderId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    const now = new Date();
+    await db
+      .update(schema.clientFiles)
+      .set({ deletedAt: now })
+      .where(and(eq(schema.clientFiles.folderId, folder.id), isNull(schema.clientFiles.deletedAt)));
+    await db
+      .update(schema.clientFolders)
+      .set({ deletedAt: now })
+      .where(eq(schema.clientFolders.id, folder.id));
+    await logActivity(
+      client.workspaceId,
+      ctx.user.id,
+      "client",
+      client.id,
+      "client.folder_deleted",
+      { folderId: folder.id, name: folder.name },
+    );
+    await announce(client.workspaceId, client.id, "updated");
+    return { id: folder.id };
+  }),
+
+  presignFile: protectedProcedure
+    .input(presignClientFileSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertCanPeople(ctx.user, input.workspaceId, "clients:manage");
+      const mime = clientFileMime(input.fileName, input.mime)!;
+      const presigned = await presignPrivateUpload(PRIVATE_PREFIXES.clientFile, {
+        ...input,
+        mime,
+      });
+      return { ...presigned, mime };
+    }),
+
+  confirmFile: protectedProcedure.input(confirmDocumentSchema).mutation(async ({ ctx, input }) => {
+    await assertCanPeople(ctx.user, input.workspaceId, "clients:manage");
+    if (clientFileMime(input.fileName, input.mime) !== input.mime) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "That kind of file can't be added" });
+    }
+    return confirmPrivateUpload(PRIVATE_PREFIXES.clientFile, ctx.user.id, input, {
+      maxBytes: MAX_CLIENT_FILE_BYTES,
+      thumbnail: true,
+    });
+  }),
+
+  // Files uploaded through presignFile/confirmFile, put after the folder's last file.
+  addFiles: protectedProcedure.input(addClientFilesSchema).mutation(async ({ ctx, input }) => {
+    const { folder, client } = await requireFolder(input.folderId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    if (new Set(input.attachmentIds).size !== input.attachmentIds.length) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "The same file was sent twice" });
+    }
+    for (const id of input.attachmentIds) {
+      await requirePrivateAttachment(
+        PRIVATE_PREFIXES.clientFile,
+        client.workspaceId,
+        id,
+        ctx.user.id,
+      );
+    }
+    const used = await db.query.clientFiles.findFirst({
+      where: inArray(schema.clientFiles.attachmentId, input.attachmentIds),
+    });
+    if (used) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "That file is already in a folder" });
+    }
+    const last = await db.query.clientFiles.findFirst({
+      where: eq(schema.clientFiles.folderId, folder.id),
+      orderBy: desc(schema.clientFiles.orderKey),
+    });
+    const keys = generateNKeysBetween(last?.orderKey ?? null, null, input.attachmentIds.length);
+    await db.insert(schema.clientFiles).values(
+      input.attachmentIds.map((attachmentId, i) => ({
+        folderId: folder.id,
+        attachmentId,
+        orderKey: keys[i] ?? generateKeyBetween(last?.orderKey ?? null, null),
+        uploadedBy: ctx.user.id,
+      })),
+    );
+    await logActivity(client.workspaceId, ctx.user.id, "client", client.id, "client.files_added", {
+      folderId: folder.id,
+      folder: folder.name,
+      count: input.attachmentIds.length,
+    });
+    await announce(client.workspaceId, client.id, "updated");
+    return { added: input.attachmentIds.length };
+  }),
+
+  deleteFile: protectedProcedure.input(clientFileIdSchema).mutation(async ({ ctx, input }) => {
+    const { file, folder, client } = await requireClientFile(input.fileId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    await db
+      .update(schema.clientFiles)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.clientFiles.id, file.id));
+    await logActivity(client.workspaceId, ctx.user.id, "client", client.id, "client.file_deleted", {
+      folderId: folder.id,
+      fileId: file.id,
+    });
+    await announce(client.workspaceId, client.id, "updated");
+    return { id: file.id };
+  }),
+
+  // A 5-minute signed link to one file: inline for the preview, or a download.
+  fileUrl: protectedProcedure.input(clientFileUrlSchema).mutation(async ({ ctx, input }) => {
+    const { file, client } = await requireClientFile(input.fileId);
+    await assertCanPeople(ctx.user, client.workspaceId, "clients:manage");
+    return signedDownloadUrl(file.attachmentId, input.disposition);
+  }),
 });

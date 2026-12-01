@@ -9,6 +9,7 @@ test("Admin audit log: filter by entity type, action text, and date range", asyn
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Audited task");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("task-card-Audited task")).toBeVisible();

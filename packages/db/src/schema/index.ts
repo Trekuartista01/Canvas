@@ -27,3 +27,4 @@ export * from "./documents";
 export * from "./payroll";
 export * from "./performance";
 export * from "./audit";
+export * from "./client-folders";

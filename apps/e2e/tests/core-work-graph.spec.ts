@@ -19,6 +19,7 @@ test("sign up, build a workspace hierarchy, and manage tasks across board + list
   await expect(page.getByTestId("status-column-Completed")).toBeVisible();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship the launch email");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByText("Ship the launch email")).toBeVisible();

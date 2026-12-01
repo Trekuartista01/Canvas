@@ -22,6 +22,7 @@ test.skip("M3.5: a recurring task spawns its next occurrence, a due reminder not
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Weekly standup");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByRole("button", { name: "Weekly standup" })).toBeVisible();

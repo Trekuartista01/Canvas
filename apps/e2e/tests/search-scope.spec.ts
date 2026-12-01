@@ -39,6 +39,7 @@ async function search(request: APIRequestContext, workspaceId: string, query: st
 async function addTask(page: Page, title: string) {
   const column = page.getByTestId("status-column-Pending");
   await column.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill(title);
   await page.keyboard.press("Enter");
   await expect(column.getByText(title)).toBeVisible();

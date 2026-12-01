@@ -19,6 +19,7 @@ test.skip("M5.1 automations: status → Done runs a tag + comment action, gated 
   // only exposed via a task's "+ New tag" flow) — the real task under test
   // starts with no tags, so the automation adding one is observable.
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Tag seed");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Tag seed" }).click();
@@ -30,6 +31,7 @@ test.skip("M5.1 automations: status → Done runs a tag + comment action, gated 
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Fix the login bug");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Fix the login bug" }).click();

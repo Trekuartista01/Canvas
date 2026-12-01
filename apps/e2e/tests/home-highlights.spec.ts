@@ -13,10 +13,12 @@ test("Home: Top priority surfaces urgent + assigned-to-me tasks, Recently added 
   const todoColumn = page.getByTestId("status-column-Pending");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Normal task");
   await page.keyboard.press("Enter");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Urgent task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Urgent task" }).click();
@@ -26,6 +28,7 @@ test("Home: Top priority surfaces urgent + assigned-to-me tasks, Recently added 
   await page.getByRole("button", { name: "Close task details" }).click();
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Assigned to me task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Assigned to me task" }).click();
@@ -64,6 +67,7 @@ test("Login summary: shows once right after logging in, not on a later reload", 
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Urgent onboarding task");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Urgent onboarding task" }).click();

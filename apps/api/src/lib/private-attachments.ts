@@ -25,6 +25,9 @@ export async function canViewPrivateAttachment(
   // only through the contract router's 5-minute signed links, which check
   // the role first.
   if (isHrFileKey(key)) return false;
+  // Client folder files: only through the client router's signed links,
+  // which check clients:manage.
+  if (key.startsWith(PRIVATE_PREFIXES.clientFile)) return false;
   if (key.startsWith(PRIVATE_PREFIXES.companyDocument)) {
     return Boolean(await getPeopleContext(attachment.workspaceId, user.id));
   }

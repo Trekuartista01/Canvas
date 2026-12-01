@@ -43,6 +43,7 @@ test("drag tasks across and within status columns on the board", async ({ page }
   const doneColumn = page.getByTestId("status-column-Completed");
 
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Design the invite");
   await page.keyboard.press("Enter");
   await expect(todoColumn.getByText("Design the invite")).toBeVisible();
@@ -61,6 +62,7 @@ test("drag tasks across and within status columns on the board", async ({ page }
   const doneCards = doneColumn.locator('[data-testid^="task-card-"]');
 
   await doneColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Print banners");
   await page.keyboard.press("Enter");
   await expect(doneCards).toHaveCount(2);

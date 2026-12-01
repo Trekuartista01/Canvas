@@ -18,6 +18,7 @@ test.skip("M2.6 version tree: branch siblings, compare, promote", async ({ page 
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Tree art");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Tree art" }).click();

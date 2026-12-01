@@ -61,6 +61,7 @@ test("inviting someone lets you pick a custom role directly, and it's applied on
   await bobPage.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = bobPage.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await bobPage.getByLabel("Task description").fill("Details");
   await bobPage.getByPlaceholder("Task title").fill("Should not save");
   await bobPage.keyboard.press("Enter");
   await expect(todoColumn.getByText("Should not save")).not.toBeVisible();

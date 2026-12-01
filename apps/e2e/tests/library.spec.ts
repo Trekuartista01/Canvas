@@ -26,6 +26,7 @@ test.skip("Library: a generated image is saved in Canvas, searchable/filterable,
     .getByTestId("status-column-Pending")
     .getByRole("button", { name: "+ Add task" })
     .click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Launch art");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Launch art" }).click();
@@ -197,6 +198,7 @@ test.skip("Generate panel: images can be saved directly into a chosen folder", a
     .getByTestId("status-column-Pending")
     .getByRole("button", { name: "+ Add task" })
     .click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Launch art");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Launch art" }).click();

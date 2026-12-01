@@ -48,6 +48,7 @@ test("M7.2 approval: manager assigns with proof required → staff submits with 
   await page.getByTestId("new-task-button").click();
   const dialog = page.getByTestId("new-task-dialog");
   await dialog.getByLabel("Title").fill("Photograph the shelf display");
+  await dialog.getByLabel("Description").fill("Front shelf, morning light");
   await dialog.getByLabel("Assign Sam Staff").check();
   await dialog.getByLabel("Priority").selectOption("high");
   await dialog.getByLabel("Due date").fill("2030-05-14");

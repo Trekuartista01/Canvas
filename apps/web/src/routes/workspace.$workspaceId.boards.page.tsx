@@ -1,7 +1,9 @@
 import type { AppRouter } from "@canvas/api";
+import { AssigneePicker } from "@/components/assignee-picker";
 import { TaskDetailPanel } from "@/components/task-detail-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { Avatar } from "@/lib/avatar";
@@ -15,6 +17,7 @@ import {
   columnForStatusKind,
   columnStatusKind,
   isCardOverdue,
+  plainTextToDoc,
   todayReportDate,
   type BoardDueFilter,
 } from "@canvas/shared";
@@ -815,11 +818,12 @@ function ListColumn({
             isPending={createCard.isPending}
             error={createCard.error?.message}
             onCancel={() => setAddingCard(false)}
-            onSubmit={(title, assigneeId) =>
+            onSubmit={({ title, description, assigneeIds }) =>
               createCard.mutate({
                 listId: list.id,
                 title,
-                ...(assigneeId ? { assigneeIds: [assigneeId] } : {}),
+                descriptionJson: plainTextToDoc(description),
+                ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
               })
             }
           />
@@ -848,19 +852,23 @@ function AddTaskForm({
   workspaceId: string;
   isPending: boolean;
   error?: string;
-  onSubmit: (title: string, assigneeId: string) => void;
+  onSubmit: (task: { title: string; description: string; assigneeIds: string[] }) => void;
   onCancel: () => void;
 }) {
   const members = trpc.workspace.members.useQuery({ workspaceId });
   const [title, setTitle] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
+  const [description, setDescription] = useState("");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const ready = Boolean(title.trim() && description.trim());
   return (
     <form
       className="border-border bg-card shrink-0 space-y-2 rounded-lg border p-3 shadow-sm"
       data-testid="add-task-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (title.trim()) onSubmit(title.trim(), assigneeId);
+        if (ready) {
+          onSubmit({ title: title.trim(), description: description.trim(), assigneeIds });
+        }
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
@@ -868,32 +876,30 @@ function AddTaskForm({
     >
       <Input
         autoFocus
+        required
         value={title}
         placeholder="Task title"
         aria-label="Task title"
         onChange={(e) => setTitle(e.target.value)}
         className="h-10 text-sm"
       />
-      <select
-        aria-label="Assign to"
-        value={assigneeId}
-        onChange={(e) => setAssigneeId(e.target.value)}
-        className="border-border bg-background h-10 w-full rounded-md border px-2 text-sm"
-      >
-        <option value="">Assign to…</option>
-        {(members.data ?? []).map((m) => (
-          <option key={m.userId} value={m.userId}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+      <Textarea
+        required
+        rows={3}
+        value={description}
+        placeholder="What needs to be done? (required)"
+        aria-label="Task description"
+        onChange={(e) => setDescription(e.target.value)}
+        className="max-h-48 text-sm"
+      />
+      <AssigneePicker members={members.data ?? []} value={assigneeIds} onChange={setAssigneeIds} />
       {error && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1" disabled={isPending || !title.trim()}>
+        <Button type="submit" className="flex-1" disabled={isPending || !ready}>
           Add task
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>

@@ -78,6 +78,7 @@ test("Phase 6: a custom role's grant and a space permission override each let a 
   await bobPage.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = bobPage.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await bobPage.getByLabel("Task description").fill("Details");
   await bobPage.getByPlaceholder("Task title").fill("Guest-created task");
   await bobPage.keyboard.press("Enter");
   await expect(todoColumn.getByText("Guest-created task")).toBeVisible();

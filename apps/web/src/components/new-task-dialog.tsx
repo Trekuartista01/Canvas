@@ -1,7 +1,8 @@
-import { TASK_PRIORITIES, type TaskPriority } from "@canvas/shared";
+import { TASK_PRIORITIES, plainTextToDoc, type TaskPriority } from "@canvas/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
 import { trpc } from "@/lib/trpc";
 import { useState, type FormEvent } from "react";
@@ -31,6 +32,7 @@ export function NewTaskDialog({
   const members = trpc.workspace.members.useQuery({ workspaceId });
   const { containerRef, onKeyDown } = useModalA11y(onClose);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [priority, setPriority] = useState<TaskPriority | "">("");
   const [dueDate, setDueDate] = useState("");
@@ -52,10 +54,11 @@ export function NewTaskDialog({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !description.trim()) return;
     create.mutate({
       listId,
       title: title.trim(),
+      descriptionJson: plainTextToDoc(description),
       assigneeIds,
       priority: priority || null,
       dueDate: dueDate || null,
@@ -95,6 +98,20 @@ export function NewTaskDialog({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="new-task-description" className="text-xs">
+              Description
+            </Label>
+            <Textarea
+              id="new-task-description"
+              required
+              rows={3}
+              placeholder="What needs to be done?"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
@@ -180,7 +197,7 @@ export function NewTaskDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={!title.trim() || create.isPending}
+              disabled={!title.trim() || !description.trim() || create.isPending}
               data-testid="new-task-submit"
             >
               {create.isPending ? "Creating…" : "Create task"}

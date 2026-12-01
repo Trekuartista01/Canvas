@@ -12,6 +12,7 @@ test("M3.3 gantt: dated tasks render bars, dependency draws an arrow", async ({ 
   const todoColumn = page.getByTestId("status-column-Pending");
   for (const title of ["Design", "Build"]) {
     await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+    await page.getByLabel("Task description").fill("Details");
     await page.getByPlaceholder("Task title").fill(title);
     await page.keyboard.press("Enter");
     await expect(todoColumn.getByRole("button", { name: title })).toBeVisible();

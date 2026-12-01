@@ -105,3 +105,30 @@ export function useCompanyDocumentUpload(workspaceId: string) {
 export function openSignedDownload(url: string) {
   window.location.assign(url);
 }
+
+/** Files for a client's folder, one after another, with one progress line. */
+export function useClientFilesUpload(workspaceId: string) {
+  const { upload, progress } = usePrivateUpload(
+    workspaceId,
+    trpc.clients.presignFile.useMutation(),
+    trpc.clients.confirmFile.useMutation(),
+  );
+  const [position, setPosition] = useState<{ index: number; total: number } | null>(null);
+
+  async function uploadAll(files: File[]) {
+    const ids: string[] = [];
+    try {
+      for (const [i, file] of files.entries()) {
+        setPosition({ index: i + 1, total: files.length });
+        ids.push((await upload(file)).id);
+      }
+    } finally {
+      setPosition(null);
+    }
+    return ids;
+  }
+
+  const percent = progress ?? 0;
+  const label = position ? `Uploading ${position.index} of ${position.total}: ${percent}%` : null;
+  return { uploadAll, label, uploading: position !== null };
+}

@@ -42,6 +42,9 @@ export const createTaskSchema = z.object({
   // M7.2 create dialog: a manager can hand the same task to several people
   // with priority and a due date/time in one go.
   assigneeIds: z.array(z.string().uuid()).max(50).optional(),
+  // TipTap document JSON, never HTML. The board and the create dialog ask
+  // for one; other paths (subtasks, templates, Brain) may leave it out.
+  descriptionJson: z.unknown().optional(),
   priority: z.enum(TASK_PRIORITIES).nullable().optional(),
   dueDate: z.string().date().nullable().optional(),
   dueTime: dueTimeSchema.nullable().optional(),

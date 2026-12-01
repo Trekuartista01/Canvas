@@ -177,8 +177,8 @@ export function TaskListView({
             <NewTaskInlineForm
               isPending={createTask.isPending}
               onCancel={() => setAddingTask(false)}
-              onSubmit={(title) =>
-                statusList[0] && createTask.mutate({ listId, statusId: statusList[0].id, title })
+              onSubmit={(task) =>
+                statusList[0] && createTask.mutate({ listId, statusId: statusList[0].id, ...task })
               }
             />
           ) : (

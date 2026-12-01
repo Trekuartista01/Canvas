@@ -11,6 +11,7 @@ test("M3.1 calendar: set due date, see task on day, open from calendar", async (
   await page.getByRole("button", { name: "Board", exact: true }).click();
   const todoColumn = page.getByTestId("status-column-Pending");
   await todoColumn.getByRole("button", { name: "+ Add task" }).click();
+  await page.getByLabel("Task description").fill("Details");
   await page.getByPlaceholder("Task title").fill("Ship calendar");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Ship calendar" }).click();
