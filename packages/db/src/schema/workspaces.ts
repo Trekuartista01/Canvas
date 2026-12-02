@@ -56,6 +56,11 @@ export const workspaces = pgTable("workspaces", {
   // P8.2: when a fixed holiday falls on a weekend, the seed adds a Monday
   // substitute day off (HR can switch it off and delete any substitute).
   holidayWeekendSubstitution: boolean("holiday_weekend_substitution").notNull().default(true),
+  // Weekly plan: the office TV's link carries a random token; only its
+  // SHA-256 is stored. Null = no TV link (never made, or turned off).
+  planTvTokenHash: text("plan_tv_token_hash"),
+  // Weekly plan: CEOs also hear when an assignee changes a plan task's status.
+  planNotifyCeos: boolean("plan_notify_ceos").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

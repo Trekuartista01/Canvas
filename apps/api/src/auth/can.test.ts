@@ -273,6 +273,7 @@ describe("can() — People (P8.1 roles)", () => {
     "hr:audit": HR,
     "clients:manage": OPS,
     "boards:manageAll": OPS,
+    "weeklyPlan:manage": OPS,
   };
 
   for (const action of PEOPLE_ACTIONS) {

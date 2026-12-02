@@ -547,6 +547,13 @@
       "when": 1796117525827,
       "tag": "0077_client_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796206785279,
+      "tag": "0078_weekly_plan",
+      "breakpoints": true
     }
   ]
 }

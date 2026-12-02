@@ -74,7 +74,10 @@ export function AssigneePicker({
             if (e.key === "Enter" && open && matches[0]) {
               e.preventDefault();
               add(matches[0].userId);
+              // Typing opens it again; closed, it doesn't cover the buttons below.
+              setOpen(false);
             }
+            if (e.key === "Escape") setOpen(false);
           }}
           className="border-border bg-background h-10 w-full rounded-md border px-2 text-sm"
         />

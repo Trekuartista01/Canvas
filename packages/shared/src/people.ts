@@ -80,6 +80,9 @@ export const PEOPLE_ACTIONS = [
   "hr:audit",
   "clients:manage",
   "boards:manageAll",
+  // Weekly plan: add, edit, reorder, assign, copy and carry over rows. Everyone
+  // reads the plan; assignees may change their own row's status.
+  "weeklyPlan:manage",
 ] as const;
 export type PeopleAction = (typeof PEOPLE_ACTIONS)[number];
 
@@ -106,6 +109,7 @@ const OPS_ACTIONS = [
   ...TEAM_ACTIONS,
   "clients:manage",
   "boards:manageAll",
+  "weeklyPlan:manage",
 ] as const satisfies readonly PeopleAction[];
 
 /**

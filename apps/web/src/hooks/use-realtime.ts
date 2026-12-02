@@ -45,6 +45,9 @@ export function useRealtime(workspaceId: string | undefined) {
             utils.task.get.invalidate({ taskId: event.id });
             utils.task.highlights.invalidate();
             utils.task.listMine.invalidate();
+            // Weekly plan rows are tasks: every plan view follows them.
+            utils.weeklyPlan.week.invalidate();
+            utils.weeklyPlan.myWeek.invalidate();
             // M7.8: the engagements board and performance numbers follow tasks.
             utils.performance.engagements.invalidate();
             utils.performance.team.invalidate();
@@ -81,6 +84,8 @@ export function useRealtime(workspaceId: string | undefined) {
           utils.dailyReport.invalidate();
         } else if (event.entity === "leave") {
           utils.leave.invalidate();
+        } else if (event.entity === "weeklyPlan") {
+          utils.weeklyPlan.invalidate();
         } else if (event.entity === "notification") {
           utils.notification.list.invalidate();
         } else if (event.entity === "payroll") {

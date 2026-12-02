@@ -32,6 +32,8 @@ const COLUMN_STATUS_KINDS: Record<string, string> = {
   done: "done",
   completed: "done",
   closed: "done",
+  // Weekly plan: a client board's column for rows carried over to next week.
+  moved: "closed",
 };
 
 /** The status kind a board column stands for, from its name; null for a team's own column. */
@@ -39,14 +41,30 @@ export function columnStatusKind(name: string): string | null {
   return COLUMN_STATUS_KINDS[name.trim().toLowerCase()] ?? null;
 }
 
-/** The first column for a status kind. Closed shares the Done column. */
+/**
+ * The first column for a status kind. Closed goes to a Moved column when the
+ * board has one (client boards), otherwise it shares the Done column.
+ */
 export function columnForStatusKind<L extends { name: string }>(
   lists: L[],
   kind: string,
 ): L | null {
+  if (kind === "closed") {
+    const moved = lists.find((l) => columnStatusKind(l.name) === "closed");
+    if (moved) return moved;
+  }
   const wanted = kind === "closed" ? "done" : kind;
   return lists.find((l) => columnStatusKind(l.name) === wanted) ?? null;
 }
+
+/** A client board's columns, and each column's statuses (no review: no approval step). */
+export const CLIENT_BOARD_LISTS = ["To Do", "In Progress", "Done", "Moved"] as const;
+export const CLIENT_BOARD_STATUSES = [
+  { name: "To do", color: "#94a3b8", kind: "open" },
+  { name: "In progress", color: "#3b82f6", kind: "active" },
+  { name: "Done", color: "#22c55e", kind: "done" },
+  { name: "Moved", color: "#a855f7", kind: "closed" },
+] as const;
 
 /** Red on the card front: past its due date and not finished. */
 export function isCardOverdue(

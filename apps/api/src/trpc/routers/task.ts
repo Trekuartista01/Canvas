@@ -81,7 +81,17 @@ import {
   transferTask,
 } from "../../lib/task-approval";
 import { assertStatusTransition, getAssigneeIds, isTaskApprover } from "../../lib/task-transition";
+import {
+  assertPlanTaskChange,
+  clientBoardColumnKind,
+  notifyPlanStatusChange,
+  setPlanTaskStatus,
+} from "../../lib/weekly-plan";
 import { protectedProcedure, router } from "../trpc";
+
+// task.update fields that only move a card or change its status — what an
+// assignee may do to a weekly plan row (lib/weekly-plan.ts).
+const STATUS_ONLY_UPDATE_KEYS = new Set(["taskId", "statusId", "orderKey", "listId"]);
 
 async function requireStatusInList(statusId: string, listId: string) {
   const status = await db.query.statuses.findFirst({ where: eq(schema.statuses.id, statusId) });
@@ -484,7 +494,7 @@ export const taskRouter = router({
     if (assigneeIds.length > 0) {
       await db
         .insert(schema.taskAssignees)
-        .values(assigneeIds.map((userId) => ({ taskId: task.id, userId })));
+        .values(assigneeIds.map((userId) => ({ taskId: task.id, userId, addedBy: ctx.user.id })));
       const spaceId = await spaceIdForList(task.listId);
       for (const userId of assigneeIds) await addBoardMember(spaceId, userId, ctx.user.id);
       const assignedActivity = await logActivity(
@@ -520,6 +530,19 @@ export const taskRouter = router({
     const workspaceId = await workspaceIdForList(task.listId);
     const spaceId = await spaceIdForList(task.listId);
     await assertCan(ctx.user, workspaceId, "task:update", { spaceId });
+    if (task.planWeek) {
+      const editsFields = Object.entries(input).some(
+        ([key, value]) => value !== undefined && !STATUS_ONLY_UPDATE_KEYS.has(key),
+      );
+      const otherBoard =
+        input.listId !== undefined && (await spaceIdForList(input.listId)) !== spaceId;
+      await assertPlanTaskChange(
+        ctx.user,
+        workspaceId,
+        task,
+        editsFields || otherBoard ? "edit" : "status",
+      );
+    }
 
     if (input.listId !== undefined && input.statusId !== undefined) {
       throw new TRPCError({
@@ -530,6 +553,7 @@ export const taskRouter = router({
     // P8.9: moving a card. Each list has its own statuses, so it takes the same
     // kind in the target list: the approval state doesn't change by moving.
     let moveTo: { listId: string; statusId: string } | undefined;
+    let dropStatus: { fromKind: StatusKind; kind: StatusKind } | undefined;
     if (input.listId !== undefined && input.listId !== task.listId) {
       const targetSpaceId = await spaceIdForList(input.listId);
       if ((await workspaceIdForList(input.listId)) !== workspaceId) {
@@ -544,10 +568,16 @@ export const taskRouter = router({
           .where(eq(schema.statuses.listId, input.listId))
           .orderBy(asc(schema.statuses.orderKey)),
       ]);
-      const target = statusForMove(targetStatuses, current?.kind ?? "open");
+      // Weekly plan: a client board's columns are statuses, so a drop sets one.
+      const columnKind = await clientBoardColumnKind(input.listId);
+      const fromKind = current?.kind ?? "open";
+      const target =
+        (columnKind ? targetStatuses.find((s) => s.kind === columnKind) : undefined) ??
+        statusForMove(targetStatuses, fromKind);
       if (!target)
         throw new TRPCError({ code: "BAD_REQUEST", message: "That list has no statuses" });
       moveTo = { listId: input.listId, statusId: target.id };
+      if (target.kind !== fromKind) dropStatus = { fromKind, kind: target.kind };
     }
 
     let statusId: string | undefined;
@@ -578,6 +608,18 @@ export const taskRouter = router({
       justCompleted = isDoneKind(status.kind) && !isDoneKind(previousStatus?.kind ?? "open");
       // The card follows its status to that status's column on the board.
       moveTo = (await columnMoveForStatus(task, status.kind)) ?? undefined;
+    }
+    if (dropStatus) {
+      await assertStatusTransition(
+        ctx.user,
+        workspaceId,
+        task,
+        dropStatus.fromKind,
+        dropStatus.kind,
+      );
+      newStatusKind = dropStatus.kind;
+      completedAt = computeCompletedAt(dropStatus.kind, task.completedAt, new Date());
+      justCompleted = isDoneKind(dropStatus.kind) && !isDoneKind(dropStatus.fromKind);
     }
 
     // An explicit orderKey (e.g. from a board drag-and-drop drop) wins; a
@@ -654,7 +696,12 @@ export const taskRouter = router({
     }
 
     await logActivity(workspaceId, ctx.user.id, "task", task.id, "task.updated");
-    if (justCompleted) {
+    // Weekly plan rows have their own notice ("Olsi finished … — Zone Club").
+    const planNotified =
+      newStatusKind !== undefined
+        ? await notifyPlanStatusChange(workspaceId, ctx.user.id, updated, newStatusKind)
+        : false;
+    if (justCompleted && !planNotified) {
       const completedActivity = await logActivity(
         workspaceId,
         ctx.user.id,
@@ -703,6 +750,7 @@ export const taskRouter = router({
     await assertCan(ctx.user, workspaceId, "task:update", {
       spaceId: await spaceIdForList(task.listId),
     });
+    await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
     if (input.clientId !== null && input.clientId !== task.clientId) {
       const client = await db.query.clients.findFirst({
         where: and(
@@ -746,6 +794,10 @@ export const taskRouter = router({
     const workspaceId = await workspaceIdForList(task.listId);
     const spaceId = await spaceIdForList(task.listId);
     await assertCan(ctx.user, workspaceId, "task:update", { spaceId });
+    if (task.planWeek) {
+      await assertPlanTaskChange(ctx.user, workspaceId, task, "status");
+      return setPlanTaskStatus(ctx.user, workspaceId, task, "done");
+    }
     const current = await db.query.statuses.findFirst({
       where: eq(schema.statuses.id, task.statusId),
     });
@@ -775,6 +827,8 @@ export const taskRouter = router({
         createdBy: schema.tasks.createdBy,
         requiresProof: schema.tasks.requiresProof,
         parentTaskId: schema.tasks.parentTaskId,
+        clientId: schema.tasks.clientId,
+        planWeek: schema.tasks.planWeek,
       })
       .from(schema.tasks)
       .where(
@@ -791,6 +845,12 @@ export const taskRouter = router({
         message: "One or more tasks were not found in this list",
       });
     }
+
+    const bulkChange =
+      input.priority !== undefined || input.startDate !== undefined || input.dueDate !== undefined
+        ? "edit"
+        : "status";
+    for (const row of rows) await assertPlanTaskChange(ctx.user, workspaceId, row, bulkChange);
 
     // Every status a row might currently be in, so each row's own
     // transition-into-done can be detected below without a query per row.
@@ -887,7 +947,23 @@ export const taskRouter = router({
             priority: input.priority !== undefined ? input.priority : row.priority,
           },
         );
-        if (isDoneKind(newStatusKind) && !isDoneKind(statusKindById.get(row.statusId) ?? "open")) {
+        const planNotified = await notifyPlanStatusChange(
+          workspaceId,
+          ctx.user.id,
+          {
+            id: row.id,
+            title: row.title,
+            listId: columnMove?.listId ?? input.listId,
+            clientId: row.clientId,
+            planWeek: row.planWeek,
+          },
+          newStatusKind,
+        );
+        if (
+          !planNotified &&
+          isDoneKind(newStatusKind) &&
+          !isDoneKind(statusKindById.get(row.statusId) ?? "open")
+        ) {
           const completedActivity = await logActivity(
             workspaceId,
             ctx.user.id,
@@ -924,6 +1000,7 @@ export const taskRouter = router({
     const workspaceId = await workspaceIdForList(task.listId);
     const spaceId = await spaceIdForList(task.listId);
     await assertCan(ctx.user, workspaceId, "task:delete", { spaceId });
+    await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
 
     const deletedAt = new Date();
     await db.update(schema.tasks).set({ deletedAt }).where(eq(schema.tasks.id, task.id));
@@ -958,9 +1035,11 @@ export const taskRouter = router({
     .input(rejectTaskSchema)
     .mutation(({ ctx, input }) => rejectTask(ctx.user, input.taskId, input.comment)),
 
-  transfer: protectedProcedure
-    .input(transferTaskSchema)
-    .mutation(({ ctx, input }) => transferTask(ctx.user, input)),
+  transfer: protectedProcedure.input(transferTaskSchema).mutation(async ({ ctx, input }) => {
+    const task = await requireTask(input.taskId);
+    await assertPlanTaskChange(ctx.user, await workspaceIdForList(task.listId), task, "edit");
+    return transferTask(ctx.user, input);
+  }),
 
   // What the task panel needs to show the approval controls.
   approvalState: protectedProcedure.input(taskIdSchema).query(async ({ ctx, input }) => {
@@ -1057,11 +1136,12 @@ export const taskRouter = router({
       await assertCan(ctx.user, workspaceId, "task:update", {
         spaceId: await spaceIdForList(task.listId),
       });
+      await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
       await requireWorkspaceMember(workspaceId, input.userId);
 
       await db
         .insert(schema.taskAssignees)
-        .values({ taskId: task.id, userId: input.userId })
+        .values({ taskId: task.id, userId: input.userId, addedBy: ctx.user.id })
         .onConflictDoNothing();
       // Being given a card puts you on its board, or you couldn't open it.
       await addBoardMember(await spaceIdForList(task.listId), input.userId, ctx.user.id);
@@ -1093,6 +1173,7 @@ export const taskRouter = router({
         spaceId: await spaceIdForList(task.listId),
       });
 
+      await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
       await db
         .delete(schema.taskAssignees)
         .where(

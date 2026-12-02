@@ -14,7 +14,9 @@ users            (id, email uniq, name, avatar_url, bio null, title null, -- tit
                   password_hash null, created_at, updated_at)              -- profile tag, unrelated
                                                                             -- to memberships.role
 sessions         (id, user_id fk, expires_at)
-workspaces       (id, name, slug uniq, plan text default 'internal', created_at)
+workspaces       (id, name, slug uniq, plan text default 'internal', created_at,
+                  plan_tv_token_hash null,                              -- weekly plan TV link (sha256 only)
+                  plan_notify_ceos bool default false)                  -- CEOs hear plan status changes too
 memberships      (id, workspace_id fk, user_id fk, role enum('owner','admin','member','guest'),
                   requested_people_role null, role_requested_at null,   -- asked for when joining; grants nothing until an Admin approves
                   people_role enum('admin','ceo','hr_finance',          -- P8.1; owner is always admin,
@@ -24,6 +26,10 @@ memberships      (id, workspace_id fk, user_id fk, role enum('owner','admin','me
 
 spaces           (id, workspace_id fk, name, icon, order_key,
                   brand_kit_id fk brand_settings null,                     -- overrides workspace default kit
+                  client_id fk clients null,                            -- weekly plan: a client's own board,
+                                                                        -- uniq while live
+                  plan_only bool default false,                         -- the hidden board for plan rows kept
+                                                                        -- off the boards; one per workspace
                   deleted_at)
 space_members    (id, space_id fk, user_id fk, added_by fk users null,   -- P8.9, who's on a board
                   uniq(space_id, user_id))                              -- boards:manageAll needs no row
@@ -41,8 +47,13 @@ tasks            (id, list_id fk, parent_task_id fk null,                -- subt
                   status_id fk, priority enum('urgent','high','normal','low') null,
                   start_date, due_date, due_time time null,              -- Europe/Belgrade wall clock
                   requires_proof bool default false, order_key,          -- proof photo before review
+                  plan_week date null,                                   -- weekly plan: Monday of its week; a
+                                                                         -- plan row IS a task, no other table
+                  plan_order_key null,                                   -- order within the week's plan
+                  plan_moved_to_task_id fk tasks null,                   -- carried over: the copy next week
                   created_by fk users, deleted_at)
-task_assignees   (task_id fk, user_id fk, uniq pair)
+task_assignees   (task_id fk, user_id fk, added_by fk users null,       -- created_at = when added
+                  uniq pair)
 task_collaborators(task_id fk, user_id fk, pk pair)                      -- M7.2: in the loop, not owners
 task_watchers    (task_id fk, user_id fk, uniq pair)
 task_dependencies(id, task_id fk, depends_on_task_id fk,

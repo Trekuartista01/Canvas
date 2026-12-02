@@ -1,5 +1,6 @@
 import { contractNotificationPerson, contractNotificationText } from "@/lib/contract-notification";
 import { leaveNotificationText } from "@/lib/leave-notification";
+import { planNotificationText } from "@/lib/plan-notification";
 import { NOTIFICATION_VERB_LABELS, PEOPLE_ROLE_LABELS, type PeopleRole } from "@canvas/shared";
 import { formatRelativeTime } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
@@ -19,6 +20,7 @@ const TASK_LINK_VERBS = new Set([
   "task.approved",
   "task.rejected",
   "task.transferred",
+  "plan.status_changed",
 ]);
 
 // Scheduler-sent, so shown as the bare label rather than "<actor> <verb>".
@@ -170,7 +172,9 @@ export function NotificationsBell() {
                 : null;
               const submitterName =
                 n.verb === "task.completed_via_form" ? formSubmitterName(n.payloadJson) : null;
-              const leaveText = leaveNotificationText(n.verb, n.payloadJson, n.actorName);
+              const leaveText =
+                leaveNotificationText(n.verb, n.payloadJson, n.actorName) ??
+                planNotificationText(n.verb, n.payloadJson, n.actorName);
               return (
                 <button
                   key={n.id}

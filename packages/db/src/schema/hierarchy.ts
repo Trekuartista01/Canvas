@@ -1,4 +1,15 @@
-import { boolean, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { users } from "./auth";
 import { brandSettings } from "./image-brain";
@@ -19,11 +30,27 @@ export const spaces = pgTable(
     // Optional per-space brand kit override (e.g. a client's own space uses
     // their kit); falls back to the workspace's is_default kit when unset.
     brandKitId: uuid("brand_kit_id").references(() => brandSettings.id, { onDelete: "set null" }),
+    // Weekly plan: a client's own board (one per client), made the first time
+    // a plan row for that client goes on a board. Its columns are statuses.
+    clientId: uuid("client_id").references((): AnyPgColumn => clients.id, {
+      onDelete: "set null",
+    }),
+    // Weekly plan: the one hidden board holding plan rows kept off the boards
+    // ("Put on board" off). Never shown in the board switcher.
+    planOnly: boolean("plan_only").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [index("spaces_workspace_id_idx").on(table.workspaceId)],
+  (table) => [
+    index("spaces_workspace_id_idx").on(table.workspaceId),
+    uniqueIndex("spaces_client_board_uniq")
+      .on(table.clientId)
+      .where(sql`${table.clientId} is not null and ${table.deletedAt} is null`),
+    uniqueIndex("spaces_plan_only_uniq")
+      .on(table.workspaceId)
+      .where(sql`${table.planOnly} and ${table.deletedAt} is null`),
+  ],
 );
 
 // P8.9 (spec §10): who is on a board. boards:manageAll roles reach every board

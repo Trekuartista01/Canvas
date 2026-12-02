@@ -3352,3 +3352,47 @@ Requested after Phase 8, outside the spec. The user has about 20 staff and contr
 - `ContractFileViewer` is now a wrapper around a generic `FileViewer` (`fetchUrl`, `opensInline`); the HEIC message now reads "This file can't be shown here".
 - e2e: new `client-folders.spec`; `task-status-column` uses the picker and checks the description; 61 task-creation steps across the suite now fill "Task description" first; `task-approval` fills the dialog's Description.
 - Verified: `pnpm check`, all unit tests (616), migrate + rollback + migrate on the local DB. **Playwright not run**: a Vite dev server already held port 5183.
+
+## 2026-12-02 P8.11 Weekly plan
+
+Replaces the Operations Manager's printed plan (Client, Project, Process/details, Assignees, Deadline). Built from the brief pasted on 2026-12-02.
+
+### Done
+
+- **One task, many views.** A plan row is an ordinary task with `plan_week` (its Monday, Kosovo time) and `plan_order_key`. The plan, the TV, the client's board, the client page and My week all read `tasks`; nothing is synced.
+- **Migration `0078`** (down file included): `tasks.plan_week / plan_order_key / plan_moved_to_task_id`, `task_assignees.added_by`, `spaces.client_id` (unique while live) and `spaces.plan_only`, `workspaces.plan_tv_token_hash / plan_notify_ceos`. No new tables, so RLS (on everywhere since 0064) needed nothing.
+- **Client boards:** the first row for a client with "Put on board" on makes a board named after the client, columns To Do / In Progress / Done / Moved, each with statuses of those kinds and **no review status**, so the M7.2 approval step doesn't apply and an assignee can mark Done. On these boards a drag between columns sets the status (`clientBoardColumnKind`); other boards keep the old "drag keeps the status" rule. `columnForStatusKind` sends `closed` to a Moved column when there is one.
+- **"Put on board" off:** the row lives on one hidden board per workspace (`plan_only`, left out of `hierarchy.tree`). "Put on <client> board" in the row menu moves it later.
+- **Permissions:** new `weeklyPlan:manage` (Admin, CEO, Ops). Everyone active reads the plan. `assertPlanTaskChange` (lib/weekly-plan.ts) applies to plan rows on every route: `task.update` (field edits vs status/move), `setClient`, `complete`, `bulkUpdate`, `delete`, `transfer`, `assignees.add/remove`, and the plan's own procedures. Assignees may change only the status; everyone else gets 403.
+- **Notifications** (existing `activity` + `notifications`, so the bell already counts them): `plan.status_changed` when an assignee changes their row ("Amer Staff finished Posteri i të premtes — Zone Club", "… moved … to In progress") to Ops, plus CEOs when "TV & alerts → Also tell the CEOs" is on. It replaces the generic "finished a task" for plan rows. Adding people sends `task.assigned` with client and due date ("You were added to Roll up 2x — Aronica, due Tue 17 Nov").
+- **`/w/:id/weekly-plan`:** week switcher (‹ Week of 16–20 Nëntor ›), Albanian day strip with Kosovo holidays, add-row form (client, project with that client's recent projects, details, people, single date or range, Put on board), rows grouped by client with inline edit, drag to reorder inside a group, group up/down, status, row menu (Open task, Move to next week, Put on board, Delete). Red overdue, amber due today, green done, Moved dimmed and struck through. Read-only for staff except their own rows' status.
+- **Copy last week:** a checklist of last week's rows; each chosen one becomes a new to-do on the same board with the same people, text and dates +7. Last week is untouched.
+- **Move to next week:** a fresh copy next week (dates +7, same people, no new notice), the original shows Moved and its card goes to the Moved column. Moved rows don't count toward "X of Y done" or Performance.
+- **`/plan/tv?token=…`:** full screen, dark, large type, grouped by client, header with today in Albanian and "X of Y done", tiles Overdue / Due today / In progress / Done. Refetches every 60 s. The token is the only credential (192 bits, only its SHA-256 stored); "Make a new link" replaces it, "Turn off" removes it.
+- **My week** on My Tasks and Home, soonest deadline first, each with a status picker (optimistic, rolled back on error). **Client page:** "Cards" is now "Tasks" with All / This week.
+- **Print / PDF:** prints only a paper-style table (A4 landscape).
+- **Realtime:** task events now also refresh the plan and My week; a new `weeklyPlan` event covers reorders and carry-overs.
+
+### Decisions (where the brief and the codebase differed)
+
+- **Existing tables instead of the brief's new ones:** `notifications` + `activity` already are the brief's notifications and `task_activity`; `task_assignees.created_at` is `added_at`. Status stays the per-list status table (kinds open/active/done/closed ↔ todo/in_progress/done/moved). `sort_order int` is a fractional `plan_order_key`, per CLAUDE.md. Project = task title, details = task description.
+- **Moved** = `plan_moved_to_task_id` set; the status becomes the list's `closed` one where it has one.
+- **"Added later"** = added more than 10 minutes after the row was made (dashed ring, "(added later)"), since Ops writes the plan on Monday itself.
+- **RLS:** the browser never talks to Supabase (P8.1), so enforcement is the API, as for every other table.
+- **Staff still see only their boards.** The plan shows every row to everyone, but opening a card on a board they're not on is refused, as before (being assigned adds them).
+- **Copy last week notifies** the people on each copy (that's an assignment); **Move to next week doesn't** (same people, same work).
+- **Not virtualized:** a week's plan is a few dozen rows, and grouping, inline editing and drag would all fight a virtual list.
+- **The TV link is per workspace**, not per screen. Anyone holding it can read that week's plan.
+
+### Verified
+
+- `pnpm check` green. `pnpm test`: API 404 + 1 skipped, shared 201 (14 new in `weekly-plan.test.ts`), db 11, web 15.
+- `0078` applied, rolled back and re-applied on the local DB.
+- **Playwright:** new `weekly-plan.spec.ts` passes (2/2): the four acceptance checks (row on plan, TV, Zone Club board, client page and both people's My week; Amer's Done turns it green on the plan and the TV and tells Ops; an unassigned employee gets 403 from `weeklyPlan.setStatus` and `task.update`, and an assignee 403 editing the title; Copy last week makes a +7 copy and leaves last week alone), plus ranges, the assignment notice and Move to next week.
+- Full suite: 91 passed, 21 skipped. **5 fail, and fail the same way with this change stashed** (pre-existing): `client-folders` and `copywriter` (strict-mode selectors matching 3 elements), `home-highlights`, `password-reset`, `task-status-column` (`option "Olsi Owner"` matches 2). 5 others failed only in the parallel run and passed alone.
+- The assignee picker now closes its list after Enter (and on Escape); typing opens it again. Open, it covered the Save button below it.
+
+### TODO
+
+- Fix the 5 pre-existing e2e failures.
+- Try the TV link on the office screen's browser (auto-refresh, kiosk mode).

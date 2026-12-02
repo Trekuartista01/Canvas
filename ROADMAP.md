@@ -89,4 +89,5 @@ Spec: `docs/hr-ops-spec.md` (build order = its 10 phases). Added 2026-11-02, bui
 - P8.8 Smart Search scoping (HR / Ops scopes, filtered before ranking).
 - P8.9 Tasks → Trello-style Boards (Board = Space, columns = Lists).
 - P8.10 Clients page + auto-detect.
+- P8.11 Weekly plan (added 2026-12-02 from the Ops Manager's paper plan): plan rows are tasks; client boards whose columns are statuses; `/weekly-plan` editor, `/plan/tv` office display, My week, client Tasks "This week", copy last week, Moved, print.
 - ✅ Accept: the spec's acceptance checklist.

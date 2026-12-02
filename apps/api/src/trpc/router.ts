@@ -36,6 +36,7 @@ import { payrollRouter } from "./routers/payroll";
 import { auditRouter } from "./routers/audit";
 import { performanceRouter } from "./routers/performance";
 import { workloadRouter } from "./routers/workload";
+import { weeklyPlanRouter } from "./routers/weekly-plan";
 import { workspaceRouter } from "./routers/workspace";
 import { publicProcedure, router } from "./trpc";
 
@@ -78,6 +79,7 @@ export const appRouter = router({
   payroll: payrollRouter,
   audit: auditRouter,
   performance: performanceRouter,
+  weeklyPlan: weeklyPlanRouter,
   search: searchRouter,
   aiUsage: aiUsageRouter,
 });

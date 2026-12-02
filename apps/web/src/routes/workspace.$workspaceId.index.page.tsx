@@ -3,6 +3,7 @@ import { EmployeeOfMonthBanner } from "@/components/employee-of-month-banner";
 import { HolidaysMissingBanner } from "@/components/holidays-missing-banner";
 import { NotificationToasts } from "@/components/notification-toasts";
 import { MembersPanel } from "@/components/members-panel";
+import { MyWeekWidget } from "@/components/my-week-widget";
 import { TaskHighlightRow } from "@/components/task-highlight-row";
 import { TemplatesPanel } from "@/components/templates-panel";
 import { Card } from "@/components/ui/card";
@@ -83,6 +84,7 @@ export function WorkspaceHome() {
       <NotificationToasts workspaceId={workspaceId} />
       <HolidaysMissingBanner workspaceId={workspaceId} />
       <EmployeeOfMonthBanner workspaceId={workspaceId} />
+      <MyWeekWidget workspaceId={workspaceId} />
       <p className="text-muted-foreground text-sm">
         Select a list from the sidebar, or create a space to get started.
       </p>

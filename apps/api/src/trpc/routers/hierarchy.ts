@@ -107,6 +107,8 @@ export const hierarchyRouter = router({
           and(
             eq(schema.spaces.workspaceId, input.workspaceId),
             isNull(schema.spaces.deletedAt),
+            // Weekly plan rows kept off the boards live on a hidden board.
+            eq(schema.spaces.planOnly, false),
             visible,
           ),
         )
@@ -132,6 +134,7 @@ export const hierarchyRouter = router({
             eq(schema.spaces.workspaceId, input.workspaceId),
             isNull(schema.lists.deletedAt),
             isNull(schema.lists.archivedAt),
+            eq(schema.spaces.planOnly, false),
             visible,
           ),
         )

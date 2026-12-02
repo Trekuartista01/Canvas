@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { putWithProgress } from "@/hooks/use-attachment-upload";
 import { trpc } from "@/lib/trpc";
-import { LOGO_MIME_TYPES, MAX_LOGO_BYTES, formatDmy } from "@canvas/shared";
+import { LOGO_MIME_TYPES, MAX_LOGO_BYTES, currentPlanWeek, formatDmy } from "@canvas/shared";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Link } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -35,10 +35,13 @@ function ClientFolderPage() {
   const { workspaceId, clientId } = clientFolderRoute.useParams();
   const folder = trpc.clients.folder.useQuery({ clientId });
   const [editing, setEditing] = useState(false);
+  const [thisWeek, setThisWeek] = useState(false);
 
   const rows = useMemo(() => {
     const groups = new Map<string, FolderTask[]>();
-    for (const task of folder.data?.tasks ?? []) {
+    const week = currentPlanWeek();
+    const tasks = (folder.data?.tasks ?? []).filter((t) => !thisWeek || t.planWeek === week);
+    for (const task of tasks) {
       groups.set(task.listId, [...(groups.get(task.listId) ?? []), task]);
     }
     const out: Row[] = [];
@@ -54,7 +57,7 @@ function ClientFolderPage() {
       for (const task of tasks) out.push({ type: "task", key: task.id, task });
     }
     return out;
-  }, [folder.data]);
+  }, [folder.data, thisWeek]);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -108,10 +111,41 @@ function ClientFolderPage() {
 
       <ClientFolders workspaceId={workspaceId} clientId={client.id} />
 
-      <h2 className="text-lg font-semibold">Cards</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-lg font-semibold">Tasks</h2>
+        <div className="border-border flex rounded-md border p-0.5" role="group" aria-label="Show">
+          {[
+            { label: "All", value: false },
+            { label: "This week", value: true },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={thisWeek === option.value}
+              onClick={() => setThisWeek(option.value)}
+              className={`rounded px-3 py-1 text-xs font-medium ${
+                thisWeek === option.value ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <Link
+          to="/w/$workspaceId/weekly-plan"
+          params={{ workspaceId }}
+          className="text-primary text-xs hover:underline"
+        >
+          Weekly plan
+        </Link>
+      </div>
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No cards are linked to this client yet.</p>
+        <p className="text-muted-foreground text-sm">
+          {thisWeek
+            ? "Nothing for this client on this week's plan."
+            : "No cards are linked to this client yet."}
+        </p>
       ) : (
         <div
           ref={parentRef}

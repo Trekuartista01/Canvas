@@ -6,6 +6,7 @@ import {
   Activity,
   Banknote,
   CalendarDays,
+  CalendarCheck,
   CalendarRange,
   Building2,
   CheckSquare,
@@ -51,6 +52,8 @@ const NAV_GROUPS: { label: string; entries: NavEntry[] }[] = [
       { label: "Home", to: "/w/$workspaceId", icon: Home, requires: "report:viewTeam" },
       { label: "My Tasks", to: "/w/$workspaceId/my-tasks", icon: CheckSquare },
       { label: "Boards", to: "/w/$workspaceId/boards", icon: SquareKanban },
+      // Everyone reads the weekly plan; Ops, CEOs and Admin edit it.
+      { label: "Weekly plan", to: "/w/$workspaceId/weekly-plan", icon: CalendarCheck },
       {
         label: "Clients",
         to: "/w/$workspaceId/clients",

@@ -27,6 +27,8 @@ export * from "./working-days";
 export * from "./daily-reports";
 export * from "./leave";
 export * from "./boards";
+export * from "./weekly-plan";
+export * from "./schemas/weekly-plan";
 export * from "./email-domain";
 export * from "./client-match";
 export * from "./schemas/clients";

@@ -109,6 +109,17 @@ export const tasks = pgTable(
     // ask "was this task still open on day X" — the same "milestone" precedent
     // above (a real UI need, not in the compact row) applies here too.
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    // Weekly plan: the Monday (Kosovo) of the week this task is planned in;
+    // null = on no weekly plan. A plan row IS this task: no separate table.
+    planWeek: date("plan_week"),
+    // Order of rows inside that week's plan (fractional, like order_key).
+    // Client groups appear in the order of their first row.
+    planOrderKey: text("plan_order_key"),
+    // Set when the task was carried over unfinished: the copy in next week's
+    // plan. The plan shows this task as "Moved".
+    planMovedToTaskId: uuid("plan_moved_to_task_id").references((): AnyPgColumn => tasks.id, {
+      onDelete: "set null",
+    }),
     // DATA_MODEL.md: "FTS: generated tsvector on tasks.title + description
     // (GIN)". Title weighted above description (a title match ranks higher).
     searchVector: tsvector("search_vector").generatedAlwaysAs(
@@ -125,6 +136,7 @@ export const tasks = pgTable(
     index("tasks_list_id_idx").on(table.listId),
     index("tasks_status_id_idx").on(table.statusId),
     index("tasks_parent_task_id_idx").on(table.parentTaskId),
+    index("tasks_plan_week_idx").on(table.planWeek),
   ],
 );
 
@@ -137,6 +149,9 @@ export const taskAssignees = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    // created_at is when they were added. Weekly plan: someone added after
+    // the plan was set shows as a late addition (the paper's handwritten names).
+    addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

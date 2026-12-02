@@ -183,6 +183,7 @@ export const clientRouter = router({
         statusName: schema.statuses.name,
         statusKind: schema.statuses.kind,
         statusColor: schema.statuses.color,
+        planWeek: schema.tasks.planWeek,
       })
       .from(schema.tasks)
       .innerJoin(schema.statuses, eq(schema.statuses.id, schema.tasks.statusId))

@@ -53,6 +53,8 @@ import { engagementsRoute } from "./routes/workspace.$workspaceId.engagements";
 import { peopleDirectoryRoute } from "./routes/workspace.$workspaceId.people";
 import { personProfileRoute } from "./routes/workspace.$workspaceId.people.$userId";
 import { newWorkspaceRoute } from "./routes/workspaces.new";
+import { weeklyPlanRoute } from "./routes/workspace.$workspaceId.weekly-plan";
+import { planTvRoute } from "./routes/plan.tv";
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -67,6 +69,7 @@ const routeTree = rootRoute.addChildren([
   newWorkspaceRoute,
   inviteRoute,
   publicFormRoute,
+  planTvRoute,
   workspaceShellRoute.addChildren([
     workspaceHomeRoute,
     myTasksRoute,
@@ -85,6 +88,7 @@ const routeTree = rootRoute.addChildren([
     performanceRoute,
     engagementsRoute,
     boardsRoute,
+    weeklyPlanRoute,
     clientsRoute,
     clientFolderRoute,
     peopleDirectoryRoute,

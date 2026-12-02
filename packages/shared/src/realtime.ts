@@ -101,6 +101,14 @@ export const realtimeEventSchema = z.discriminatedUnion("entity", [
   }),
   // M7.7: a payroll record changed. Invalidation only — never any payroll
   // values over the socket.
+  // Weekly plan: rows reordered, carried over or the plan's settings changed.
+  // Task edits already send "task" events, which refresh the plan too.
+  z.object({
+    entity: z.literal("weeklyPlan"),
+    id: z.string().uuid(),
+    workspaceId: z.string().uuid(),
+    kind,
+  }),
   z.object({
     entity: z.literal("payroll"),
     id: z.string().uuid(),

@@ -2,6 +2,7 @@ import type { AppRouter } from "@canvas/api";
 import { EmployeeOfMonthBanner } from "@/components/employee-of-month-banner";
 import { HolidaysMissingBanner } from "@/components/holidays-missing-banner";
 import { NotificationToasts } from "@/components/notification-toasts";
+import { MyWeekWidget } from "@/components/my-week-widget";
 import { isOverdue, type StatusKind } from "@canvas/shared";
 import { formatDue } from "@/lib/format";
 import { useSession } from "@/hooks/use-session";
@@ -82,6 +83,7 @@ export function MyTasksPage() {
       <NotificationToasts workspaceId={workspaceId} />
       <HolidaysMissingBanner workspaceId={workspaceId} />
       <EmployeeOfMonthBanner workspaceId={workspaceId} />
+      <MyWeekWidget workspaceId={workspaceId} />
 
       {tasks.isLoading ? (
         <p className="text-muted-foreground text-sm">Loading…</p>

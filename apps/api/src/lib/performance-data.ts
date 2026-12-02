@@ -68,6 +68,8 @@ export async function loadAssignedTasks(
         isNull(schema.tasks.deletedAt),
         isNull(schema.lists.deletedAt),
         isNull(schema.spaces.deletedAt),
+        // A weekly plan row carried over to next week: its copy holds the work.
+        isNull(schema.tasks.planMovedToTaskId),
         opts.openOnly ? isNull(schema.tasks.completedAt) : undefined,
       ),
     );
