@@ -923,9 +923,19 @@ function CardFront({ card, today, onOpen }: { card: Card; today: string; onOpen:
     id: card.id,
   });
   const overdue = isCardOverdue(card, today);
+  // A drag ends with a click on the card; that one mustn't open it.
+  const dragged = useRef(false);
+  if (isDragging) dragged.current = true;
   return (
     <article
       ref={setNodeRef}
+      onClick={() => {
+        if (dragged.current) {
+          dragged.current = false;
+          return;
+        }
+        onOpen();
+      }}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -933,7 +943,7 @@ function CardFront({ card, today, onOpen }: { card: Card; today: string; onOpen:
       }}
       {...attributes}
       {...listeners}
-      className="border-border bg-card cursor-grab touch-none space-y-2 rounded-lg border p-3 text-sm shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
+      className="border-border bg-card hover:border-primary/40 cursor-pointer touch-none space-y-2 rounded-lg border p-3 text-sm shadow-sm transition-shadow hover:shadow-md"
       data-testid={`board-card-${card.title}`}
     >
       {card.client && (
@@ -958,11 +968,10 @@ function CardFront({ card, today, onOpen }: { card: Card; today: string; onOpen:
           ))}
         </ul>
       )}
+      {/* Opening is the card's own click; the button keeps it reachable by keyboard. */}
       <button
         type="button"
-        onClick={onOpen}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="block w-full text-left font-medium break-words"
+        className="block w-full cursor-pointer text-left font-medium break-words"
       >
         {card.title}
       </button>

@@ -23,9 +23,12 @@ export function PlanStatusSelect({
   workspaceId,
   week,
   disabled,
+  canApprove,
   large,
 }: {
   row: { id: string; title: string; status: PlanStatus };
+  /** Ops/CEO/Admin: a row awaiting approval can be set to Done. */
+  canApprove?: boolean;
   workspaceId: string;
   /** The plan week whose cached rows to update at once. */
   week?: string;
@@ -33,7 +36,7 @@ export function PlanStatusSelect({
   large?: boolean;
 }) {
   const mutation = usePlanStatus(workspaceId, week);
-  if (disabled || row.status === "moved" || row.status === "review") {
+  if (disabled || row.status === "moved" || (row.status === "review" && !canApprove)) {
     return <PlanStatusPill status={row.status} />;
   }
   return (
@@ -48,6 +51,11 @@ export function PlanStatusSelect({
           large ? "px-3 py-1.5 text-sm" : "px-2 py-0.5 text-xs"
         }`}
       >
+        {row.status === "review" && (
+          <option value="review" disabled>
+            {PLAN_STATUS_LABELS.review}
+          </option>
+        )}
         {PLAN_SETTABLE_STATUSES.map((s) => (
           <option key={s} value={s}>
             {PLAN_STATUS_LABELS[s]}

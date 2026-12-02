@@ -257,3 +257,71 @@ test("weekly plan: an unfinished row moves to next week as a copy, the old one s
     page.getByTestId("board-list-To Do").getByTestId("board-card-Roll up 2x"),
   ).toBeVisible();
 });
+
+test("weekly plan: a client's existing board is used, not a second one; cards open and drag from anywhere", async ({
+  page: owner,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+
+  await signUp(owner, "Admin Owner");
+  await createWorkspaceAndOpen(owner, "Plan Board Workspace");
+  const ws = workspaceIdFrom(owner);
+  const ops = await seedMember(ws, "Otto Ops", "operations_manager");
+  const amer = await seedMember(ws, "Amer Staff", "employee");
+  await db.insert(schema.clients).values({ workspaceId: ws, name: "NAS", color: "#16a34a" });
+
+  // The team made the client's board by hand, before the plan existed.
+  const page = await pageAs(browser, ops, ws);
+  await page.getByRole("link", { name: "Boards", exact: true }).click();
+  await page.getByTestId("new-board").click();
+  await page.getByPlaceholder("Board name").fill("nas");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "nas" })).toBeVisible();
+
+  await page.goto(`/w/${ws}/weekly-plan`);
+  const form = page.getByTestId("plan-add-row");
+  await form.getByLabel("Client", { exact: true }).selectOption({ label: "NAS" });
+  await form.getByLabel("Project", { exact: true }).fill("NAS Web");
+  await form.getByLabel("Assign to").fill("Amer");
+  await form.getByLabel("Assign to").press("Enter");
+  await form.getByLabel("Due", { exact: true }).fill(kosovoToday());
+  await form.getByRole("button", { name: "Add row" }).click();
+  await expect(page.getByTestId("plan-row")).toHaveCount(1);
+
+  // Still one board for NAS, and the card is on it.
+  await page.goto(`/w/${ws}/boards`);
+  await expect(page.getByRole("tab", { name: /nas/i })).toHaveCount(1);
+  await page.getByRole("tab", { name: "nas" }).click();
+  const card = page.getByTestId("board-list-To Do").getByTestId("board-card-NAS Web");
+  await expect(card).toBeVisible();
+  await expect(card).toHaveCSS("cursor", "pointer");
+
+  // Clicking anywhere on the card opens it, not only its title.
+  const box = (await card.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 6, box.y + box.height - 6);
+  await expect(page.getByTestId("task-detail-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("task-detail-panel")).toHaveCount(0);
+
+  // Dragging from the card's corner moves it, and doesn't open it.
+  const target = page.getByTestId("board-list-In Progress");
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width, box.y + box.height + 20, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 10 });
+  await page.mouse.up();
+  await expect(target.getByTestId("board-card-NAS Web")).toBeVisible();
+  await expect(page.getByTestId("task-detail-panel")).toHaveCount(0);
+
+  // This board has an approval step: Amer's Done asks Ops to approve.
+  const amerPage = await pageAs(browser, amer, ws);
+  await amerPage.goto(`/w/${ws}/my-tasks`);
+  await amerPage.getByTestId("my-week-row").getByLabel("Status of NAS Web").selectOption("done");
+  await page.goto(`/w/${ws}/weekly-plan`);
+  const status = page.getByTestId("plan-row").getByLabel("Status of NAS Web");
+  await expect(status).toHaveValue("review", { timeout: 30_000 });
+  await status.selectOption("done");
+  await expect(page.getByTestId("plan-row")).toHaveAttribute("data-state", "done");
+});

@@ -16,7 +16,8 @@
     "test": "vitest run",
     "seri:inspect": "tsx scripts/import-seri/inspect.ts",
     "preflight": "tsx scripts/preflight.ts",
-    "seed:roles": "tsx scripts/seed-roles.ts"
+    "seed:roles": "tsx scripts/seed-roles.ts",
+    "merge:client-boards": "tsx scripts/merge-client-boards.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.112.3",

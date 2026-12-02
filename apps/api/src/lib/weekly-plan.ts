@@ -4,11 +4,12 @@ import {
   CLIENT_BOARD_STATUSES,
   columnForStatusKind,
   columnStatusKind,
+  foldForMatch,
   planStatusOf,
   type StatusKind,
 } from "@canvas/shared";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import type { SessionUser } from "../auth/session";
 import { logActivity } from "./activity";
 import { runAutomationsForTrigger } from "./automation-runner";
@@ -19,7 +20,7 @@ import { canPeopleAction } from "./permissions";
 import { publish } from "./realtime";
 import { columnMoveForStatus, moveSubtasksWithCard } from "./task-column";
 import { firstStatusOfKind, lastTaskOrderKey } from "./task-queries";
-import { assertStatusTransition, getAssigneeIds } from "./task-transition";
+import { assertStatusTransition, getAssigneeIds, isTaskApprover } from "./task-transition";
 import { computeCompletedAt } from "./task-update";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -103,6 +104,8 @@ export async function ensureClientBoard(workspaceId: string, clientId: string, a
     where: and(eq(schema.clients.id, clientId), eq(schema.clients.workspaceId, workspaceId)),
   });
   if (!client) throw new TRPCError({ code: "BAD_REQUEST", message: "That client isn't available" });
+  const adopted = await adoptNamedBoard(workspaceId, client, actorId);
+  if (adopted) return adopted;
   try {
     const spaceId = await db.transaction(async (tx) => {
       const [space] = await tx
@@ -127,6 +130,137 @@ export async function ensureClientBoard(workspaceId: string, clientId: string, a
     if (!raced) throw err;
     return raced;
   }
+}
+
+/**
+ * A board the team already made for this client (named after it, or one of
+ * its other names; accents and case ignored) becomes its client board, so the
+ * plan never makes a second one. The oldest unlinked match wins.
+ */
+async function adoptNamedBoard(
+  workspaceId: string,
+  client: { id: string; name: string; aliases: string[] },
+  actorId: string,
+) {
+  const names = new Set([client.name, ...client.aliases].map((n) => foldForMatch(n.trim())));
+  const boards = await db
+    .select({ id: schema.spaces.id, name: schema.spaces.name })
+    .from(schema.spaces)
+    .where(
+      and(
+        eq(schema.spaces.workspaceId, workspaceId),
+        isNull(schema.spaces.clientId),
+        eq(schema.spaces.planOnly, false),
+        isNull(schema.spaces.deletedAt),
+      ),
+    )
+    .orderBy(asc(schema.spaces.createdAt));
+  const match = boards.find((b) => names.has(foldForMatch(b.name.trim())));
+  if (!match) return null;
+  try {
+    const [linked] = await db
+      .update(schema.spaces)
+      .set({ clientId: client.id, updatedAt: new Date() })
+      .where(and(eq(schema.spaces.id, match.id), isNull(schema.spaces.clientId)))
+      .returning({ id: schema.spaces.id });
+    if (!linked) return null;
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    return findBoard(eq(schema.spaces.clientId, client.id));
+  }
+  await logActivity(workspaceId, actorId, "space", match.id, "space.client_linked", {
+    clientId: client.id,
+  });
+  await publish(workspaceId, { entity: "hierarchy", id: match.id, workspaceId, kind: "updated" });
+  return match.id;
+}
+
+/**
+ * One-off repair: a client board the plan made while the team's own board for
+ * that client already existed. Links the older board, moves every card onto
+ * it (same status kind, same column), puts the people on it and archives the
+ * duplicate. Returns what it moved; with `apply: false` changes nothing.
+ */
+export async function mergeDuplicateClientBoards(opts: { apply: boolean }) {
+  const planBoards = await db
+    .select({
+      id: schema.spaces.id,
+      name: schema.spaces.name,
+      workspaceId: schema.spaces.workspaceId,
+      clientId: schema.spaces.clientId,
+      createdAt: schema.spaces.createdAt,
+    })
+    .from(schema.spaces)
+    .where(and(isNull(schema.spaces.deletedAt), ne(schema.spaces.planOnly, true)));
+  const report: { from: string; to: string; name: string; cards: number }[] = [];
+  for (const board of planBoards.filter((b) => b.clientId)) {
+    const older = planBoards
+      .filter(
+        (b) =>
+          !b.clientId &&
+          b.workspaceId === board.workspaceId &&
+          b.createdAt < board.createdAt &&
+          foldForMatch(b.name.trim()) === foldForMatch(board.name.trim()),
+      )
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+    if (!older) continue;
+    const cards = await db
+      .select({
+        id: schema.tasks.id,
+        listId: schema.tasks.listId,
+        completedAt: schema.tasks.completedAt,
+        kind: schema.statuses.kind,
+      })
+      .from(schema.tasks)
+      .innerJoin(schema.lists, eq(schema.lists.id, schema.tasks.listId))
+      .innerJoin(schema.statuses, eq(schema.statuses.id, schema.tasks.statusId))
+      .where(
+        and(
+          eq(schema.lists.spaceId, board.id),
+          isNull(schema.tasks.deletedAt),
+          isNull(schema.tasks.parentTaskId),
+        ),
+      );
+    report.push({ from: board.id, to: older.id, name: board.name, cards: cards.length });
+    if (!opts.apply) continue;
+
+    // The unique index allows one live client board: free it, then link the older one.
+    await db
+      .update(schema.spaces)
+      .set({ clientId: null, deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(schema.spaces.id, board.id));
+    await db
+      .update(schema.spaces)
+      .set({ clientId: board.clientId, updatedAt: new Date() })
+      .where(eq(schema.spaces.id, older.id));
+    for (const card of cards) {
+      // A moved row has no Moved column on the team's board; it waits in Done.
+      const placement = await boardPlacement(older.id, card.kind);
+      await db
+        .update(schema.tasks)
+        .set({
+          listId: placement.listId,
+          statusId: placement.statusId,
+          orderKey: nextOrderKey(await lastTaskOrderKey(placement.listId, placement.statusId)),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.tasks.id, card.id));
+      await moveSubtasksWithCard(card.id, placement.listId);
+      for (const userId of await getAssigneeIds(card.id)) {
+        await db
+          .insert(schema.spaceMembers)
+          .values({ spaceId: older.id, userId, addedBy: null })
+          .onConflictDoNothing();
+      }
+    }
+    await publish(board.workspaceId, {
+      entity: "hierarchy",
+      id: older.id,
+      workspaceId: board.workspaceId,
+      kind: "updated",
+    });
+  }
+  return report;
 }
 
 /** The hidden board for rows kept off the boards. One per workspace. */
@@ -182,6 +316,8 @@ export async function boardPlacement(spaceId: string, kind: StatusKind) {
     .orderBy(asc(schema.statuses.orderKey));
   const status = statuses.find((s) => s.kind === kind) ?? statuses[0];
   if (!status) throw new TRPCError({ code: "BAD_REQUEST", message: "That column has no statuses" });
+  // A board without a Moved column keeps carried-over cards in Done.
+  if (kind === "closed" && status.kind !== "closed") return boardPlacement(spaceId, "done");
   return { listId: list.id, statusId: status.id, statusKind: status.kind };
 }
 
@@ -263,6 +399,15 @@ export async function setPlanTaskStatus(
     where: eq(schema.statuses.id, task.statusId),
   });
   const fromKind = current?.kind ?? "open";
+  // On a board with an approval step, an assignee's "Done" asks for approval.
+  if (
+    kind === "done" &&
+    fromKind !== "review" &&
+    (await firstStatusOfKind(task.listId, "review")) &&
+    !(await isTaskApprover(user, workspaceId, task, await getAssigneeIds(task.id)))
+  ) {
+    kind = "review";
+  }
   if (fromKind === kind) return task;
   await assertStatusTransition(user, workspaceId, task, fromKind, kind);
 

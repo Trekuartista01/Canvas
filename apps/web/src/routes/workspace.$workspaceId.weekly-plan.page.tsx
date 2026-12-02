@@ -433,6 +433,7 @@ function PlanTableRow({
           workspaceId={workspaceId}
           week={week}
           disabled={!canManage && !isAssignee}
+          canApprove={canManage}
         />
       </td>
       <td className="px-1 py-1.5">

@@ -3396,3 +3396,10 @@ Replaces the Operations Manager's printed plan (Client, Project, Process/details
 
 - Fix the 5 pre-existing e2e failures.
 - Try the TV link on the office screen's browser (auto-refresh, kiosk mode).
+
+### Fixes after first use (2026-12-02)
+
+- **No second board for a client.** The plan made a new board even when the team already had one named after the client (production: two "NAS" boards). Now the first plan row for a client takes over an existing board with its name or one of its other names (case and accents ignored), oldest first, and links it to the client. `pnpm --filter @canvas/api merge:client-boards [--apply]` moved the plan's card onto the older NAS board and removed the duplicate.
+- Such a team board keeps its own columns, including Review: an assignee's "Done" there becomes "Awaiting approval", and Ops/CEO/Admin can set Done on the plan. A carried-over card goes to Done on a board without a Moved column.
+- **Board cards:** the whole card opens on click (pointer cursor) and drags from anywhere on it; a drag doesn't open it.
+- e2e: third test in `weekly-plan.spec.ts` covers all three.

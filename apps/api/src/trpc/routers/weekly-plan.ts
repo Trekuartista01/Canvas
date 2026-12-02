@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { db, schema } from "@canvas/db";
 import {
+  columnStatusKind,
   addPlanDays,
   addPlanRowSchema,
   copyPlanRowsSchema,
@@ -295,6 +296,13 @@ async function copyPlanRow(
   await addAssignees(workspaceId, actorId, copy, list.spaceId, assigneeIds, opts);
   await publish(workspaceId, { entity: "task", id: copy.id, listId: copy.listId, kind: "created" });
   return copy;
+}
+
+async function movedFallback(listId: string) {
+  const list = await db.query.lists.findFirst({ where: eq(schema.lists.id, listId) });
+  if (!list || !columnStatusKind(list.name)) return null;
+  const { listId: to, statusId } = await boardPlacement(list.spaceId, "closed");
+  return { listId: to, statusId };
 }
 
 export const weeklyPlanRouter = router({
@@ -620,7 +628,9 @@ export const weeklyPlanRouter = router({
       (await columnMoveForStatus(task, "closed")) ??
       (await firstStatusOfKind(task.listId, "closed").then((s) =>
         s ? { listId: task.listId, statusId: s.id } : null,
-      ));
+      )) ??
+      // A team board without a Moved column: the old card goes to Done.
+      (await movedFallback(task.listId));
     await db
       .update(schema.tasks)
       .set({

@@ -34,6 +34,7 @@ export function planNotificationText(verb: string, payload: unknown, actorName: 
   if (verb === "plan.status_changed") {
     const status = PLAN_STATUSES.includes(p.status as PlanStatus) ? (p.status as PlanStatus) : null;
     if (status === "done") return `${actorName} finished ${taskLabel(p)}`;
+    if (status === "review") return `${actorName} finished ${taskLabel(p)} — approve it`;
     return `${actorName} moved ${taskLabel(p)} to ${status ? PLAN_STATUS_LABELS[status] : "a new status"}`;
   }
   if (verb === "task.assigned" && p.plan === true) {
