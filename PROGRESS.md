@@ -3403,3 +3403,19 @@ Replaces the Operations Manager's printed plan (Client, Project, Process/details
 - Such a team board keeps its own columns, including Review: an assignee's "Done" there becomes "Awaiting approval", and Ops/CEO/Admin can set Done on the plan. A carried-over card goes to Done on a board without a Moved column.
 - **Board cards:** the whole card opens on click (pointer cursor) and drags from anywhere on it; a drag doesn't open it.
 - e2e: third test in `weekly-plan.spec.ts` covers all three.
+
+## 2026-12-03 New roles: Account Manager, Head of Communications; CEOs read pay
+
+### Done
+
+- **Migration `0079`** adds `account_manager` and `head_of_communications` to `people_role` (down file rebuilds the type; anyone holding them goes back to Employee). Applied, rolled back and re-applied locally.
+- **New people action `tasks:assign`:** add tasks (board quick-add, New task, from template, moving a card to another board), assign and unassign people, delete/archive tasks. Enforced in `assertCan` for `task:create` / `task:delete` and in `task.assignees.add/remove`. Held by Admin, CEO, Ops, HR/Finance and the two new roles.
+- **Regular staff (Employee)** no longer add, assign or delete tasks (decided with the user). They still work on the cards given to them: status, drag between columns, comments, checklists, attachments, description. An Admin's explicit custom-role grant or board override for `task:create` still wins.
+- **Account Manager / Head of Communications:** staff plus `tasks:assign` and `boards:manageAll`, so they see and manage every board (decided with the user). No weekly plan, clients, team reports or approvals. Offered when inviting, when asking for a role at sign-up, and on a person's page.
+- **CEOs read everyone's pay:** `payroll:view` (Payroll page, read-only, and its Excel/PDF exports, each look in the HR access log). Not `payroll:manage`, and not the Confidential tab (that still needs `people:manageStaff`). This is the one HR-data exception; tests updated to say so.
+- Web: Add a task, New task, From template, Delete and Archive card, and Assign/Remove assignee are hidden from people without `tasks:assign`.
+
+### Verified
+
+- `pnpm check` green; unit tests: API 405 + 1 skipped, shared 203, db 11, web 15.
+- New `task-roles.spec.ts`; `hr-guards.spec.ts` (CEO pay reads 200, everything else of HR's 403, new roles 403 everywhere) and `boards.spec.ts` (staff have no Add a task) updated. All pass. Full suite: same 5 pre-existing failures; others that failed in the parallel run passed alone.

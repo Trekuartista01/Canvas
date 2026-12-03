@@ -255,14 +255,15 @@ describe("can() — People (P8.1 roles)", () => {
   const HR: PeopleRole[] = ["hr_finance"];
   const TEAM: PeopleRole[] = ["admin", "ceo", "hr_finance", "operations_manager"];
   const OPS: PeopleRole[] = ["admin", "ceo", "operations_manager"];
+  const LEADS: PeopleRole[] = ["account_manager", "head_of_communications"];
   const MATRIX: Record<PeopleAction, PeopleRole[]> = {
-    "people:viewDirectory": [...TEAM, "employee"],
+    "people:viewDirectory": [...TEAM, "employee", ...LEADS],
     "people:viewProfile": HR,
     "people:manageStaff": HR,
     "roles:assign": ["admin"],
     "leave:approve": HR,
     "leave:recordForOthers": HR,
-    "payroll:view": HR,
+    "payroll:view": ["ceo", ...HR],
     "payroll:manage": HR,
     "contract:manage": HR,
     "report:viewTeam": TEAM,
@@ -272,7 +273,8 @@ describe("can() — People (P8.1 roles)", () => {
     "tasks:manageTeam": TEAM,
     "hr:audit": HR,
     "clients:manage": OPS,
-    "boards:manageAll": OPS,
+    "boards:manageAll": [...OPS, ...LEADS],
+    "tasks:assign": [...TEAM, ...LEADS],
     "weeklyPlan:manage": OPS,
   };
 
@@ -290,14 +292,14 @@ describe("can() — People (P8.1 roles)", () => {
     });
   }
 
-  it("never lets admin, ceo or operations manager reach HR data", () => {
-    for (const role of ["admin", "ceo", "operations_manager"] as const) {
+  it("never lets admin, ceo or operations manager reach HR data (CEOs may read pay)", () => {
+    for (const role of ["admin", "ceo", "operations_manager", ...LEADS] as const) {
       for (const action of [
         "people:viewProfile",
         "people:manageStaff",
         "leave:approve",
         "leave:recordForOthers",
-        "payroll:view",
+        ...(role === "ceo" ? [] : (["payroll:view"] as const)),
         "payroll:manage",
         "contract:manage",
         "holiday:manage",

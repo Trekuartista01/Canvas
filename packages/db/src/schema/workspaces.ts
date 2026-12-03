@@ -28,6 +28,8 @@ export const peopleRole = pgEnum("people_role", [
   "hr_finance",
   "operations_manager",
   "employee",
+  "account_manager",
+  "head_of_communications",
 ]);
 
 export const workspaces = pgTable("workspaces", {

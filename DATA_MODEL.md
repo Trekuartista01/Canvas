@@ -20,7 +20,8 @@ workspaces       (id, name, slug uniq, plan text default 'internal', created_at,
 memberships      (id, workspace_id fk, user_id fk, role enum('owner','admin','member','guest'),
                   requested_people_role null, role_requested_at null,   -- asked for when joining; grants nothing until an Admin approves
                   people_role enum('admin','ceo','hr_finance',          -- P8.1; owner is always admin,
-                    'operations_manager','employee') default 'employee', -- never HR
+                    'operations_manager','employee','account_manager',  -- never HR; 0079 adds the
+                    'head_of_communications') default 'employee',     -- last two (staff who hand out work)
                   manager_user_id fk users null,                        -- reports to (no permissions)
                   uniq(workspace_id, user_id))
 

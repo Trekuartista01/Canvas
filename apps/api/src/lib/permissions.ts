@@ -31,11 +31,27 @@ export async function assertCan(
   if (!can(user, action, { type: "workspace", role, customRole, spaceOverride })) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
+  // 2026-12-03: adding and deleting tasks also takes a role that hands out
+  // work (tasks:assign); staff work only on tasks given to them. An Admin's
+  // explicit grant (custom role or board override) still wins.
+  const explicitlyGranted = spaceOverride === true || Boolean(customRole?.grants.includes(action));
+  if (
+    TASK_ASSIGN_ACTIONS.has(action) &&
+    !explicitlyGranted &&
+    !(await canPeopleAction(user, workspaceId, "tasks:assign"))
+  ) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only someone who hands out work can add or delete tasks",
+    });
+  }
   // P8.9: anything scoped to a board also needs access to that board.
   if (opts?.spaceId && !(await canAccessBoard(user, workspaceId, opts.spaceId))) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
 }
+
+const TASK_ASSIGN_ACTIONS = new Set<WorkspaceAction>(["task:create", "task:delete"]);
 
 /** P8.9 (spec §10): boards:manageAll reaches every board, others need a space_members row. */
 export async function canAccessBoard(user: SessionUser, workspaceId: string, spaceId: string) {

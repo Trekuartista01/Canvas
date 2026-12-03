@@ -1,4 +1,5 @@
 import { NewTaskDialog } from "@/components/new-task-dialog";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { Button } from "@/components/ui/button";
 import { TaskBoard } from "@/components/task-board";
 import { TaskCalendarView } from "@/components/task-calendar-view";
@@ -23,6 +24,7 @@ export function ListPage() {
   const [view, setView] = useState<"list" | "board" | "calendar" | "table" | "gantt">("list");
   const [openTaskId, setOpenTaskId] = useState<string | null>(openTask ?? null);
   const [creatingTask, setCreatingTask] = useState(false);
+  const canAddTasks = useMyAccess(workspaceId).can("tasks:assign");
 
   const utils = trpc.useUtils();
   const templates = trpc.taskTemplate.list.useQuery({ workspaceId });
@@ -76,10 +78,12 @@ export function ListPage() {
           <h1 className="text-2xl font-bold tracking-tight">{list.name}</h1>
         </div>
         <div className="flex items-center gap-3 text-sm">
-          <Button size="sm" onClick={() => setCreatingTask(true)} data-testid="new-task-button">
-            + New task
-          </Button>
-          {(templates.data ?? []).length > 0 && (
+          {canAddTasks && (
+            <Button size="sm" onClick={() => setCreatingTask(true)} data-testid="new-task-button">
+              + New task
+            </Button>
+          )}
+          {canAddTasks && (templates.data ?? []).length > 0 && (
             <select
               value={selectedTemplateId}
               aria-label="New from template"

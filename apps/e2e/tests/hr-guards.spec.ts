@@ -51,6 +51,8 @@ test("HR routes: 403 for admin, owner, CEO, Operations Manager and employees; 20
     ceo: await seedMember(ws, "Cleo CEO", "ceo"),
     operations_manager: await seedMember(ws, "Otto Ops", "operations_manager"),
     employee: await seedMember(ws, "Erin Employee", "employee"),
+    account_manager: await seedMember(ws, "Arta Account", "account_manager"),
+    head_of_communications: await seedMember(ws, "Hekuran Comms", "head_of_communications"),
   };
 
   // Real records to act on: Sam's pending + approved leave, his contract file.
@@ -253,10 +255,19 @@ test("HR routes: 403 for admin, owner, CEO, Operations Manager and employees; 20
     callers.push([role, context.request]);
   }
 
+  // 2026-12-03: CEOs read everyone's pay (the payroll table and its exports),
+  // never change it, and get nothing else of HR's.
+  const ceoReads = new Set([
+    "payroll.list",
+    "payroll.get",
+    `/payroll-export/${ws}/payroll.xlsx`,
+    `/payroll-export/${ws}/payroll.pdf`,
+  ]);
   for (const [role, request] of callers) {
     for (const c of HR_CALLS) {
       const res = await call(request, c);
-      expect(res.status(), `${role} → ${label(c)}`).toBe(403);
+      const allowed = role === "ceo" && ceoReads.has(c.path);
+      expect(res.status(), `${role} → ${label(c)}`).toBe(allowed ? 200 : 403);
     }
   }
 

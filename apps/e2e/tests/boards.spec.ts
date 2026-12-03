@@ -210,7 +210,10 @@ test("P8.9 boards: switcher on top, default lists, cards drag and stay, lists ma
   await expect(staff.getByRole("tab", { name: "Zone Club" })).toBeVisible();
   await expect(staff.getByTestId("new-board")).toHaveCount(0);
   await expect(staff.getByRole("button", { name: "Rename To Do" })).toHaveCount(0);
-  await addCard(staff, "To Do", "Sam's card");
+  // Staff work on cards they're given; they can't add their own (2026-12-03).
+  await expect(staff.getByTestId("add-task")).toHaveCount(0);
+  await addCard(page, "To Do", "Sam's card");
+  await staff.reload();
   await dragTo(
     staff,
     staff.getByTestId("board-card-Sam's card"),

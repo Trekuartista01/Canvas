@@ -54,6 +54,7 @@ import { cardText, clientForNewCard, detectClients } from "../../lib/client-dete
 import {
   addBoardMember,
   assertCan,
+  assertCanPeople,
   canPeopleAction,
   visibleBoardsCondition,
 } from "../../lib/permissions";
@@ -1136,6 +1137,7 @@ export const taskRouter = router({
       await assertCan(ctx.user, workspaceId, "task:update", {
         spaceId: await spaceIdForList(task.listId),
       });
+      await assertCanPeople(ctx.user, workspaceId, "tasks:assign");
       await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
       await requireWorkspaceMember(workspaceId, input.userId);
 
@@ -1173,6 +1175,7 @@ export const taskRouter = router({
         spaceId: await spaceIdForList(task.listId),
       });
 
+      await assertCanPeople(ctx.user, workspaceId, "tasks:assign");
       await assertPlanTaskChange(ctx.user, workspaceId, task, "edit");
       await db
         .delete(schema.taskAssignees)

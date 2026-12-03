@@ -554,6 +554,13 @@
       "when": 1796206785279,
       "tag": "0078_weekly_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796289320274,
+      "tag": "0079_new_people_roles",
+      "breakpoints": true
     }
   ]
 }

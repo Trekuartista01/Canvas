@@ -18,6 +18,7 @@ import { CollaboratorsField, TransferControl } from "@/components/task-people-fi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { trpc } from "@/lib/trpc";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -98,6 +99,9 @@ export function TaskDetailPanel({
 
   const statuses = trpc.status.list.useQuery({ listId: listId ?? "" }, { enabled: !!listId });
   const members = trpc.workspace.members.useQuery({ workspaceId });
+  // Staff work on tasks given to them; adding, assigning and deleting is for
+  // Ops, CEO, Admin, HR, Account Managers and Heads of Communications.
+  const canAssign = useMyAccess(workspaceId).can("tasks:assign");
   const tree = trpc.hierarchy.tree.useQuery({ workspaceId });
   const list = tree.data?.lists.find((l) => l.id === listId);
   const board = list ? tree.data?.spaces.find((s) => s.id === list.spaceId) : undefined;
@@ -205,17 +209,19 @@ export function TaskDetailPanel({
             <Bookmark className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Template</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            aria-label="Delete task"
-            title="Delete task"
-            data-testid="delete-task-button"
-            className="text-status-critical hover:bg-status-critical/10 flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Delete</span>
-          </button>
+          {canAssign && (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              aria-label="Delete task"
+              title="Delete task"
+              data-testid="delete-task-button"
+              className="text-status-critical hover:bg-status-critical/10 flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Delete</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -430,37 +436,41 @@ export function TaskDetailPanel({
                             className="bg-accent-soft text-accent flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
                           >
                             {a.name}
-                            <button
-                              type="button"
-                              aria-label={`Remove ${a.name}`}
-                              title={`Remove ${a.name}`}
-                              onClick={() => unassign.mutate({ taskId, userId: a.userId })}
-                              className="hover:opacity-70"
-                            >
-                              <X className="h-3 w-3" aria-hidden />
-                            </button>
+                            {canAssign && (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${a.name}`}
+                                title={`Remove ${a.name}`}
+                                onClick={() => unassign.mutate({ taskId, userId: a.userId })}
+                                className="hover:opacity-70"
+                              >
+                                <X className="h-3 w-3" aria-hidden />
+                              </button>
+                            )}
                           </span>
                         ))}
-                        <select
-                          value=""
-                          aria-label="Assign someone"
-                          onChange={(e) => {
-                            if (e.target.value) assign.mutate({ taskId, userId: e.target.value });
-                          }}
-                          className="border-border bg-background h-7 rounded-md border text-xs"
-                        >
-                          <option value="">+ Assign…</option>
-                          {(members.data ?? [])
-                            .filter(
-                              (m: Member) =>
-                                !task.data.assignees.some((a) => a.userId === m.userId),
-                            )
-                            .map((m: Member) => (
-                              <option key={m.userId} value={m.userId}>
-                                {m.name}
-                              </option>
-                            ))}
-                        </select>
+                        {canAssign && (
+                          <select
+                            value=""
+                            aria-label="Assign someone"
+                            onChange={(e) => {
+                              if (e.target.value) assign.mutate({ taskId, userId: e.target.value });
+                            }}
+                            className="border-border bg-background h-7 rounded-md border text-xs"
+                          >
+                            <option value="">+ Assign…</option>
+                            {(members.data ?? [])
+                              .filter(
+                                (m: Member) =>
+                                  !task.data.assignees.some((a) => a.userId === m.userId),
+                              )
+                              .map((m: Member) => (
+                                <option key={m.userId} value={m.userId}>
+                                  {m.name}
+                                </option>
+                              ))}
+                          </select>
+                        )}
                       </div>
                       <TransferControl
                         taskId={taskId}

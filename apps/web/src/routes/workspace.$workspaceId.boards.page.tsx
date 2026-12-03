@@ -71,6 +71,7 @@ export function BoardsPage() {
   const navigate = boardsRoute.useNavigate();
   const access = useMyAccess(workspaceId);
   const canManage = access.can("boards:manageAll");
+  const canAddTasks = access.can("tasks:assign");
   const tree = trpc.hierarchy.tree.useQuery({ workspaceId });
   const spaces = useMemo(() => tree.data?.spaces ?? [], [tree.data]);
   const active = spaces.find((s) => s.id === selected) ?? spaces[0];
@@ -98,6 +99,7 @@ export function BoardsPage() {
           workspaceId={workspaceId}
           space={active}
           canManage={canManage}
+          canAddTasks={canAddTasks}
           onOpenCard={(id) => void navigate({ search: { board: active.id, card: id } })}
         />
       )}
@@ -266,11 +268,13 @@ function BoardView({
   workspaceId,
   space,
   canManage,
+  canAddTasks,
   onOpenCard,
 }: {
   workspaceId: string;
   space: Space;
   canManage: boolean;
+  canAddTasks: boolean;
   onOpenCard: (id: string) => void;
 }) {
   const utils = trpc.useUtils();
@@ -564,7 +568,7 @@ function BoardView({
               cards={cardsByList.get(list.id) ?? []}
               today={today}
               canManage={canManage}
-              canAddTask={list.id === addTaskListId}
+              canAddTask={canAddTasks && list.id === addTaskListId}
               onChanged={invalidate}
               onOpenCard={onOpenCard}
             />

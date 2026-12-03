@@ -10,6 +10,10 @@ export const PEOPLE_ROLES = [
   "hr_finance",
   "operations_manager",
   "employee",
+  // Staff who also add and assign tasks and run every board — but not the
+  // weekly plan, clients or HR.
+  "account_manager",
+  "head_of_communications",
 ] as const;
 export type PeopleRole = (typeof PEOPLE_ROLES)[number];
 
@@ -17,7 +21,13 @@ export type PeopleRole = (typeof PEOPLE_ROLES)[number];
  * What someone can ask for when joining. Never Admin, and never effective until
  * an Admin approves it. Employee is what everyone already has.
  */
-export const REQUESTABLE_PEOPLE_ROLES = ["hr_finance", "operations_manager", "ceo"] as const;
+export const REQUESTABLE_PEOPLE_ROLES = [
+  "hr_finance",
+  "operations_manager",
+  "ceo",
+  "account_manager",
+  "head_of_communications",
+] as const;
 export type RequestablePeopleRole = (typeof REQUESTABLE_PEOPLE_ROLES)[number];
 
 export const PEOPLE_ROLE_LABELS: Record<PeopleRole, string> = {
@@ -26,6 +36,8 @@ export const PEOPLE_ROLE_LABELS: Record<PeopleRole, string> = {
   hr_finance: "HR/Finance Manager",
   operations_manager: "Operations Manager",
   employee: "Employee",
+  account_manager: "Account Manager",
+  head_of_communications: "Head of Communications",
 };
 
 // Roles that land on the team view after login; everyone else (employees)
@@ -43,6 +55,8 @@ export const PRIVILEGED_PEOPLE_ROLES: readonly PeopleRole[] = [
   "hr_finance",
   "ceo",
   "operations_manager",
+  "account_manager",
+  "head_of_communications",
 ];
 
 /**
@@ -80,6 +94,9 @@ export const PEOPLE_ACTIONS = [
   "hr:audit",
   "clients:manage",
   "boards:manageAll",
+  // Add tasks (and subtasks, templates, copies), assign and unassign people,
+  // delete tasks. Without it someone works only on tasks given to them.
+  "tasks:assign",
   // Weekly plan: add, edit, reorder, assign, copy and carry over rows. Everyone
   // reads the plan; assignees may change their own row's status.
   "weeklyPlan:manage",
@@ -107,22 +124,34 @@ const TEAM_ACTIONS = [
 
 const OPS_ACTIONS = [
   ...TEAM_ACTIONS,
+  "tasks:assign",
   "clients:manage",
   "boards:manageAll",
   "weeklyPlan:manage",
 ] as const satisfies readonly PeopleAction[];
 
+/** Account Manager and Head of Communications: staff who also run boards and hand out work. */
+const LEAD_ACTIONS = [
+  "people:viewDirectory",
+  "tasks:assign",
+  "boards:manageAll",
+] as const satisfies readonly PeopleAction[];
+
 /**
  * The one place roles map to permissions (spec §1). HR data actions belong
- * to hr_finance alone — admin's set deliberately has none of them.
+ * to hr_finance — admin's set deliberately has none of them. The one
+ * exception (2026-12-03): CEOs also read everyone's pay (payroll:view), never
+ * change it, and every look is in the HR access log.
  */
 export const PEOPLE_ROLE_PERMISSIONS: Record<PeopleRole, readonly PeopleAction[]> = {
   admin: [...OPS_ACTIONS, "roles:assign", "companyDocument:manage"],
-  ceo: OPS_ACTIONS,
+  ceo: [...OPS_ACTIONS, "payroll:view"],
   operations_manager: OPS_ACTIONS,
-  hr_finance: [...HR_DATA_ACTIONS, ...TEAM_ACTIONS, "companyDocument:manage"],
+  hr_finance: [...HR_DATA_ACTIONS, ...TEAM_ACTIONS, "tasks:assign", "companyDocument:manage"],
   // P8.3 (spec §5): everyone sees the directory (public fields only).
   employee: ["people:viewDirectory"],
+  account_manager: LEAD_ACTIONS,
+  head_of_communications: LEAD_ACTIONS,
 };
 
 export function peopleRoleHas(role: PeopleRole, action: PeopleAction): boolean {
@@ -186,9 +215,23 @@ export const INVITE_ROLE_CHOICES = [
     peopleRole: "operations_manager",
   },
   {
+    value: "account_manager",
+    label: PEOPLE_ROLE_LABELS.account_manager,
+    description: "Staff who also make boards, add tasks and assign them.",
+    role: "member",
+    peopleRole: "account_manager",
+  },
+  {
+    value: "head_of_communications",
+    label: PEOPLE_ROLE_LABELS.head_of_communications,
+    description: "Staff who also make boards, add tasks and assign them.",
+    role: "member",
+    peopleRole: "head_of_communications",
+  },
+  {
     value: "ceo",
     label: PEOPLE_ROLE_LABELS.ceo,
-    description: "Sees the team's work, clients and boards.",
+    description: "Runs the team's work, clients, boards and weekly plan, and sees pay.",
     role: "member",
     peopleRole: "ceo",
   },

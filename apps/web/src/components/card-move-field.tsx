@@ -1,4 +1,5 @@
 import { Section } from "@/components/detail-field";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { trpc } from "@/lib/trpc";
 import { useState } from "react";
 
@@ -20,6 +21,7 @@ export function CardMoveField({
 }) {
   const utils = trpc.useUtils();
   const tree = trpc.hierarchy.tree.useQuery({ workspaceId });
+  const canArchive = useMyAccess(workspaceId).can("tasks:assign");
   const [boardId, setBoardId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -72,7 +74,7 @@ export function CardMoveField({
             </option>
           ))}
         </select>
-        {confirming ? (
+        {!canArchive ? null : confirming ? (
           <>
             <span>Archive this card?</span>
             <button
